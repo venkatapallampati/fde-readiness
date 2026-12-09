@@ -50,16 +50,16 @@ Provides one current, analysis-ready record for each seller, including the selle
 - Do not include seller activity metrics such as order count or first/last sale date in this dimension; those measures change over time and belong in a fact or aggregate table.
 - Apply a full-overwrite, Type 1 load because the source is a static seller snapshot and contains no seller history.
 
-  ## City cleaning examples:
+## City cleaning examples
 
-  | Raw | Cleaned | Rule step |
-  |---|---|---|
-  | `sbc/sp`, `sbc` | `sao bernardo do campo` | Split before `/` when present, then apply the `sbc` abbreviation lookup. |
-  | `novo hamburgo, rio grande do sul, brasil` | `novo hamburgo` | Split before the first comma. |
-  | `sp / sp` | `sao paulo` | Split to `sp`; recognize it as a state code and use the most frequent normalized geolocation city for the zip prefix. |
-  | `04482255` | `rio de janeiro` | Detect a digit and use the most frequent normalized geolocation city for the zip prefix. |
-  | `vendas@creditparts.com.br` | `maringa` | Detect `@` and use the most frequent normalized geolocation city for the zip prefix. |
-  | `santa barbara d´oeste` | `santa barbara d'oeste` | Replace `´` with `'`. |
+| Raw | Cleaned | Rule step |
+|---|---|---|
+| `sbc/sp`, `sbc` | `sao bernardo do campo` | Split before `/` when present, then apply the `sbc` abbreviation lookup. |
+| `novo hamburgo, rio grande do sul, brasil` | `novo hamburgo` | Split before the first comma. |
+| `sp / sp` | `sao paulo` | Split to `sp`; recognize it as a state code and use the most frequent normalized geolocation city for the zip prefix. |
+| `04482255` | `rio de janeiro` | Detect a digit and use the most frequent normalized geolocation city for the zip prefix. |
+| `vendas@creditparts.com.br` | `maringa` | Detect `@` and use the most frequent normalized geolocation city for the zip prefix. |
+| `santa barbara d´oeste` | `santa barbara d'oeste` | Replace `´` with `'`. |
 
 # Data Quality Checks
 
@@ -72,7 +72,7 @@ Provides one current, analysis-ready record for each seller, including the selle
 - Exactly 7 rows (zip prefixes 02285, 07412, 37708, 71551, 72580, 82040, 91901) have null coordinates.
 - Every `olist_order_items_dataset.seller_id` must resolve to `dim_seller.seller_id`; no orphan sellers are expected.
 - After cleaning or geolocation fallback, `seller_city` must contain no `@`, `/`, `\`, or digits; parenthetical text is permitted.
-- Any check failure fails the load, except the null-coordinate count, which logs a warning."
+- Any check failure fails the load, except the null-coordinate count, which logs a warning.
 
 # Open Questions
 
