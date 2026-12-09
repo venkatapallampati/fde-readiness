@@ -62,7 +62,7 @@ Provides one current, analysis-ready record per customer (a person, identified b
 - `customer_city` must be non-null and contain no uppercase characters or accents.
 - Coordinates must be within the Brazil rough bounding box or null.
 - Exactly 269 customers have null coordinates (warning, not failure).
-- Every `fact_orders.customer_unique_id` must resolve to `dim_customer.customer_unique_id`.
+- Every `fact_orders.customer_unique_id` must resolve to `dim_customer.customer_unique_id` (run after fact_orders loads).
 - Any check failure fails the load, except the null-coordinate count, which logs a warning.
 
 # Open Questions
