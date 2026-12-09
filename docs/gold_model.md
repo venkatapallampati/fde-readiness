@@ -36,18 +36,19 @@ These are the approved definitions for Genie instructions, STTM derivations and 
 |---|---|---|
 | **Customer** | A person, identified by `customer_unique_id`. Never count `customer_id`, which is one per order. | 96,096 customers |
 | **Repeat customer** | A customer with more than one order. | 2,997 |
-| **Active customer** | A customer with at least one order not `canceled` or `unavailable` in the 12 months up to the as-of date. | (compute) |
+| **Active customer** | A customer with at least one order not `canceled` or `unavailable` in the 12 months up to the as-of date: `order_purchase_date` from 2017-10-18 to 2018-10-17 inclusive. | 66,859 |
+| **Active seller** | A seller with at least one item on an order not `canceled` or `unavailable` in the same 12-month window as **Active customer**. Computed from `fact_order_items`; never stored in `dim_seller`. | 2,558 (of 3,095 sellers) |
 | **Order** | A row in `fact_orders`, any status, unless a status filter is stated. | 99,441 |
 | **Delivered order** | `order_status = 'delivered'` **and** `order_delivered_customer_date` is not null. (8 delivered orders have no delivery date and are excluded.) | 96,470 |
 | **On-time delivery** | A delivered order where the **date** part of `order_delivered_customer_date` ≤ `order_estimated_delivery_date`. Compare dates, not timestamps: the estimate is stored at midnight, so a timestamp comparison wrongly marks same-day deliveries late. | 89,936 |
 | **Late delivery** | A delivered order that is not on time. | 6,534 |
 | **On-time delivery rate** | On-time deliveries ÷ delivered orders. Non-delivered orders are excluded from both sides. | 93.2% (91.9% if timestamps are compared: the wrong answer) |
-| **Revenue** | Sum of item `price` for **delivered orders**. Excludes freight. | 13,221,498.11 |
+| **Revenue** | Sum of item `price` for **delivered orders** (per the **Delivered order** definition: status `delivered` **and** a delivery date). Excludes freight. | 13,220,248.93 (13,221,498.11 if the delivery-date condition is wrongly dropped: the 8 dateless delivered orders hold 1,249.18) |
 | **GMV (gross merchandise value)** | Sum of item `price` for all orders except `canceled` and `unavailable`. Excludes freight. | 13,494,400.74 |
 | **Freight** | Sum of `freight_value`. Always reported separately from revenue. | 2,251,909.54 (all orders) |
-| **Average order value (AOV)** | Revenue ÷ delivered orders that have items. | (compute) |
+| **Average order value (AOV)** | Revenue ÷ delivered orders that have items (all 96,470 delivered orders have items). | 137.04 |
 | **Payment value** | Amount the customer paid (`payment_value`). Not the same as revenue: it includes freight and installment effects, and differs from price + freight for 303 orders. Never use it for revenue. | — |
-| **Delivery days** | Whole days from `order_purchase_timestamp` to `order_delivered_customer_date`. Delivered orders only. | — |
+| **Delivery days** | Calendar-date difference: date of `order_delivered_customer_date` minus date of `order_purchase_timestamp`. Delivered orders only. Uses dates, not elapsed hours, to match **On-time delivery** and **Delivery delay days**. (Floor of elapsed time would differ for 38,901 delivered orders.) | min 0 (no negatives) |
 | **Delivery delay days** | Date of `order_delivered_customer_date` minus `order_estimated_delivery_date`. Negative means early. | — |
 | **Order review score** | The score of the order's latest review, by `review_answer_timestamp`. Orders without a review have a null score. | — |
 | **Positive / negative review** | Positive: score 4 or 5. Negative: score 1 or 2. Score 3 is neutral. | — |
@@ -120,7 +121,7 @@ One row per order. Items, payments and reviews are aggregated to `order_id` **be
 | `items_price_total` | DECIMAL(12,2) | Sum of item `price`; 0 when no items. |
 | `freight_total` | DECIMAL(12,2) | Sum of `freight_value`; 0 when no items. |
 | `payment_total` | DECIMAL(12,2) | Sum of `payment_value`; null when no payment (1 order). |
-| `payment_type_primary` | STRING | Payment type of `payment_sequential = 1`. |
+| `payment_type_primary` | STRING | Payment type of the order's payment row with the **lowest** `payment_sequential` (80 orders have payments but no sequence 1). Null only for the 1 order with no payments. |
 | `payment_installments_max` | INT | Max installments across payments. |
 | `is_delivered` | BOOLEAN | Per **Delivered order**. |
 | `is_on_time` | BOOLEAN | Per **On-time delivery**; null when not delivered. |
@@ -169,5 +170,5 @@ One row per review and order pair. Review text is Portuguese and feeds the RAG m
 # Open Questions
 
 - **Q1:** Should revenue include `shipped` and `invoiced` orders, not just delivered? | **Impact:** Revenue, AOV | **Proposed default:** Delivered only; use GMV for "all sales activity".
-- **Q2:** Is a 12-month window right for "active customer"? | **Impact:** Active customer count | **Proposed default:** 12 months up to the as-of date.
+- **Q2:** Is a 12-month window right for "active customer" and "active seller"? Decide both together so they stay consistent. | **Impact:** Active customer count (66,859), active seller count (2,558) | **Proposed default:** 12 months up to the as-of date for both.
 - **Q3:** For people who moved, should customer location be the most recent order or the most frequent? | **Impact:** `dim_customer` location columns (250 people) | **Proposed default:** Most recent order.
