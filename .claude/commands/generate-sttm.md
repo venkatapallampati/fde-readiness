@@ -16,6 +16,7 @@ Generate a Source-to-Target Mapping (STTM) document for the target table specifi
 - Record unresolved or uncertain business definitions as open questions in the document, in the format defined by `docs/sttm/_template.md`.
 - Preserve the target table name and source column names exactly as found.
 - Do not overwrite an existing STTM. If the file already exists, stop and ask before overwriting.
+- Open Questions are for business decisions only. If a question can be answered from `docs/data_profile.md` or a simple count, state the answer as a fact or DQ check instead.
 - Set owner: TBD, version: 0.1, status: draft.
 
 ## Verification

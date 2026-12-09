@@ -18,7 +18,7 @@ The design source for every Gold STTM. `/generate-sttm` reads this file for a ta
 
 | Table | Type | Grain | Primary key | Expected rows | Sources |
 |---|---|---|---|---:|---|
-| `dim_customer` | Dimension | one row per person | `customer_unique_id` | 96,096 | customers, orders |
+| `dim_customer` | Dimension | one row per person | `customer_unique_id` | 96,096 | customers, orders, geolocation |
 | `dim_seller` | Dimension | one row per seller | `seller_id` | 3,095 | sellers, geolocation |
 | `dim_product` | Dimension | one row per product | `product_id` | 32,951 | products, category translation |
 | `dim_date` | Dimension | one row per calendar day | `calendar_date` | 2016-09-01 to 2018-12-31 | generated |
