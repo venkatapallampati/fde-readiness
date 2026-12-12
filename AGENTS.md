@@ -9,6 +9,8 @@ Shared instructions for every coding assistant. Claude Code reads this through `
 - `docs/policies/` - return and shipping policies (to be added)
 - `.claude/commands/`, `.claude/skills/` - Claude Code slash commands and skills (the originals)
 - `.github/prompts/`, `.github/skills/` - GitHub Copilot copies of the same command and skills
+- `.claude/agents/` - Claude Code sub-agents file, this is the original
+- `.github/agents/` - GitHub Copilot sub-agents,  this file is copy of Claude agents
 - `m1-coding-assistants/` - M1 learnings and assignment notes
 - `m2-genie/` - M2 Genie work (SQL, instructions)
 - `m3-rag/`, `m4-vector-search/`, `m5-apps/`, `m6-agents/` - later modules

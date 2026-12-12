@@ -127,7 +127,7 @@ One row per order. Items, payments and reviews are aggregated to `order_id` **be
 | `is_on_time` | BOOLEAN | Per **On-time delivery**; null when not delivered. |
 | `delivery_days` | INT | Per **Delivery days**; null when not delivered. |
 | `delivery_delay_days` | INT | Per **Delivery delay days**; null when not delivered. |
-| `is_canceled` | BOOLEAN | `order_status` in (`canceled`, `unavailable`). |
+| `is_canceled_or_unavailable` | BOOLEAN | `order_status` in (`canceled`, `unavailable`). |
 | `review_score` | INT | Per **Order review score**. |
 | `is_reviewed` | BOOLEAN | At least one review exists. |
 | `etl_load_timestamp` | TIMESTAMP | Load time (UTC). |

@@ -46,7 +46,7 @@ Provides one analysis-ready record per order, in any status, combining the order
 | is_on_time | BOOLEAN | olist_orders_dataset.order_delivered_customer_date; olist_orders_dataset.order_estimated_delivery_date | TIMESTAMP; TIMESTAMP | When `is_delivered`: `to_date(order_delivered_customer_date) <= to_date(order_estimated_delivery_date)`. Null when not delivered. | Y | Order delivered on or before the estimated date. |
 | delivery_days | INT | olist_orders_dataset.order_purchase_timestamp; olist_orders_dataset.order_delivered_customer_date | TIMESTAMP; TIMESTAMP | When `is_delivered`: `datediff(to_date(order_delivered_customer_date), to_date(order_purchase_timestamp))`. Null when not delivered. | Y | Calendar days from purchase to customer delivery. |
 | delivery_delay_days | INT | olist_orders_dataset.order_delivered_customer_date; olist_orders_dataset.order_estimated_delivery_date | TIMESTAMP; TIMESTAMP | When `is_delivered`: `datediff(to_date(order_delivered_customer_date), to_date(order_estimated_delivery_date))`. Null when not delivered. | Y | Days late (positive) or early (negative) against the estimate. |
-| is_canceled | BOOLEAN | olist_orders_dataset.order_status | STRING | `order_status IN ('canceled', 'unavailable')`. | N | Order whose status is canceled or unavailable. |
+| is_canceled_or_unavailable | BOOLEAN | olist_orders_dataset.order_status | STRING | `order_status IN ('canceled', 'unavailable')`. | N | Order whose status is canceled or unavailable. |
 | review_score | INT | olist_order_reviews_dataset.review_score; olist_order_reviews_dataset.review_answer_timestamp; olist_order_reviews_dataset.review_id | INT; TIMESTAMP; STRING(32) | Score of the order's latest review by `review_answer_timestamp` (tie-break: highest `review_id`); null when the order has no review. | Y | Order review score, 1 to 5. |
 | is_reviewed | BOOLEAN | olist_order_reviews_dataset.order_id | STRING(32) | True when at least one review row exists for the order, otherwise false. | N | Whether the order has been reviewed. |
 | etl_load_timestamp | TIMESTAMP | - | - | Set to the transformation run timestamp in UTC. | N | Timestamp when the order fact row was loaded or refreshed. |
@@ -74,7 +74,7 @@ Provides one analysis-ready record per order, in any status, combining the order
 - Payments include 9 zero-value rows and 2 rows with 0 installments; they are kept as is.
 - Some source timestamps are out of order (carrier before approval 1,359; carrier before purchase 166; customer delivery before carrier 23). They are kept as loaded.
 - Review text is not carried into this table; it belongs in `fact_reviews`.
-- Revenue, GMV and average order value are not stored columns. They are derived from `items_price_total`, `is_delivered` and `is_canceled` using the gold model definitions.
+- Revenue, GMV and average order value are not stored columns. They are derived from `items_price_total`, `is_delivered` and `is_canceled_or_unavailable` using the gold model definitions.
 - Apply a full-overwrite, Type 1 load because the source is a static snapshot.
 
 # Data Quality Checks
@@ -85,7 +85,7 @@ Provides one analysis-ready record per order, in any status, combining the order
 - `order_status` must have exactly 8 distinct values.
 - `sum(item_count)` must equal 112,650, and exactly 775 rows must have `item_count = 0`.
 - `sum(items_price_total)` where `is_delivered` must equal 13,220,248.93 (revenue); 13,221,498.11 means the delivery-date condition was dropped.
-- `sum(items_price_total)` where not `is_canceled` must equal 13,494,400.74 (GMV).
+- `sum(items_price_total)` where not `is_canceled_or_unavailable` must equal 13,494,400.74 (GMV).
 - `sum(freight_total)` over all orders must equal 2,251,909.54.
 - Exactly 96,470 rows must have `is_delivered` true.
 - Among delivered orders, `is_on_time` must be true for 89,936 and false for 6,534.
