@@ -97,7 +97,7 @@ erDiagram
 | `payment_value` | decimal | 0 | 29,077 | 0.00 to 13,664.08 |
 
 - 9 zero-value payments and 2 rows with 0 installments.
-- Payments differ from `price + freight_value` for 303 of 98,665 comparable orders (249 by more than 1.00; largest 182.81).
+- Payments differ from `price + freight_value` by more than 0.01 for 303 of 98,665 comparable orders (249 by more than 1.00; largest 182.81).
 
 ## order_reviews
 

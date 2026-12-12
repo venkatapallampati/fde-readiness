@@ -17,6 +17,7 @@ Review the generated STTM and flag any issue that would prevent it from being im
 6. Confirm every business term used is defined; add or flag undefined terms.
 7. Check that joins identify the source tables, join keys, and relationship cardinality.
 8. Identify any missing nullability, default, or transformation details needed for implementation.
+9. Recompute every number stated anywhere in the document (Business Rules and Data Quality Checks).
 
 ## Output
 

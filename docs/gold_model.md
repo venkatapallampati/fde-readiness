@@ -47,7 +47,7 @@ These are the approved definitions for Genie instructions, STTM derivations and 
 | **GMV (gross merchandise value)** | Sum of item `price` for all orders except `canceled` and `unavailable`. Excludes freight. | 13,494,400.74 |
 | **Freight** | Sum of `freight_value`. Always reported separately from revenue. | 2,251,909.54 (all orders) |
 | **Average order value (AOV)** | Revenue ÷ delivered orders that have items (all 96,470 delivered orders have items). | 137.04 |
-| **Payment value** | Amount the customer paid (`payment_value`). Not the same as revenue: it includes freight and installment effects, and differs from price + freight for 303 orders. Never use it for revenue. | — |
+| **Payment value** | Amount the customer paid (`payment_value`). Not the same as revenue: it includes freight and installment effects, and differs from price + freight by more than 0.01 for 303 of the 98,665 orders that have both items and payments. Never use it for revenue. | — |
 | **Delivery days** | Calendar-date difference: date of `order_delivered_customer_date` minus date of `order_purchase_timestamp`. Delivered orders only. Uses dates, not elapsed hours, to match **On-time delivery** and **Delivery delay days**. (Floor of elapsed time would differ for 38,901 delivered orders.) | min 0 (no negatives) |
 | **Delivery delay days** | Date of `order_delivered_customer_date` minus `order_estimated_delivery_date`. Negative means early. | — |
 | **Order review score** | The score of the order's latest review, by `review_answer_timestamp`. Orders without a review have a null score. | — |
@@ -129,7 +129,7 @@ One row per order. Items, payments and reviews are aggregated to `order_id` **be
 | `delivery_delay_days` | INT | Per **Delivery delay days**; null when not delivered. |
 | `is_canceled` | BOOLEAN | `order_status` in (`canceled`, `unavailable`). |
 | `review_score` | INT | Per **Order review score**. |
-| `has_review` | BOOLEAN | At least one review exists. |
+| `is_reviewed` | BOOLEAN | At least one review exists. |
 | `etl_load_timestamp` | TIMESTAMP | Load time (UTC). |
 
 ## fact_order_items
@@ -161,7 +161,7 @@ One row per review and order pair. Review text is Portuguese and feeds the RAG m
 | `review_sentiment` | STRING | `positive`, `neutral`, `negative` per the **Positive / negative review** definition. |
 | `review_comment_title` | STRING | Trimmed; empty string → null. |
 | `review_comment_message` | STRING | Trimmed; empty string → null. |
-| `has_comment` | BOOLEAN | Message is not null. |
+| `is_commented` | BOOLEAN | Message is not null. |
 | `review_creation_date` | DATE | Date part (source is midnight). |
 | `review_answer_timestamp` | TIMESTAMP | Direct. |
 | `is_latest_for_order` | BOOLEAN | True for the order's latest review by `review_answer_timestamp` (tie-break: highest `review_id`). Exactly one true per reviewed order. |
