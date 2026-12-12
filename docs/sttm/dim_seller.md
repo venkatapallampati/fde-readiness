@@ -76,4 +76,4 @@ Provides one current, analysis-ready record for each seller, including the selle
 
 # Open Questions
 
-- **Q1:** What is the approved definition of an active seller? | **Impact:** whether an activity metric should be added to dim_seller | **Proposed default:** Do not add activity metrics until the business definition is approved; keep them out of this dimension.
+- None
