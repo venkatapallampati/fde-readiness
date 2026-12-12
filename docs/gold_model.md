@@ -23,7 +23,7 @@ The design source for every Gold STTM. `/generate-sttm` reads this file for a ta
 | `dim_product` | Dimension | one row per product | `product_id` | 32,951 | products, category translation |
 | `dim_date` | Dimension | one row per calendar day | `calendar_date` | 2016-09-01 to 2018-12-31 | generated |
 | `fact_orders` | Fact | one row per order | `order_id` | 99,441 | orders, customers, items, payments, reviews |
-| `fact_order_items` | Fact | one row per item line | `order_id`, `order_item_id` | 112,650 | order items, orders |
+| `fact_order_items` | Fact | one row per item line | `order_id`, `order_item_id` | 112,650 | order items, orders, customers |
 | `fact_reviews` | Fact | one row per review and order pair | `review_id`, `order_id` | 99,224 | order reviews |
 
 Out of scope: a payments fact (payments are aggregated into `fact_orders`) and a geolocation table (rolled up into the dimensions).
@@ -144,7 +144,8 @@ One row per item line. There is no quantity column: each unit is its own row.
 | `price` | DECIMAL(12,2) | Direct. |
 | `freight_value` | DECIMAL(12,2) | Direct. |
 | `shipping_limit_date` | TIMESTAMP | Direct. Values past 2018-12-31 are kept but flagged by a DQ check. |
-| `order_status` | STRING | From orders, so item-level revenue can be filtered without a join. |
+| `order_status` | STRING | From orders, for status filters such as **GMV**. |
+| `is_delivered` | BOOLEAN | From orders, per **Delivered order**, so item-level **Revenue** (by product, category or seller) can be filtered without a join to `fact_orders`. Status alone is not enough: it includes 8 orders with no delivery date. |
 | `order_purchase_date` | DATE | From orders; foreign key to `dim_date`. |
 | `customer_unique_id` | STRING | From orders via customers. |
 | `is_shipped_late_to_carrier` | BOOLEAN | `order_delivered_carrier_date` > `shipping_limit_date`; null when no carrier date. A seller performance measure. |
@@ -162,7 +163,7 @@ One row per review and order pair. Review text is Portuguese and feeds the RAG m
 | `review_comment_title` | STRING | Trimmed; empty string → null. |
 | `review_comment_message` | STRING | Trimmed; empty string → null. |
 | `is_commented` | BOOLEAN | Message is not null. |
-| `review_creation_date` | DATE | Date part (source is midnight). |
+| `review_creation_date` | DATE | Date part. The source is midnight except for 85 rows at 01:00:00; taking the date part handles both. |
 | `review_answer_timestamp` | TIMESTAMP | Direct. |
 | `is_latest_for_order` | BOOLEAN | True for the order's latest review by `review_answer_timestamp` (tie-break: highest `review_id`). Exactly one true per reviewed order. |
 | `etl_load_timestamp` | TIMESTAMP | Load time (UTC). |
