@@ -1,6 +1,6 @@
 ---
 name: validate-sttm
-description: Use when reviewing, checking, or validating a generated STTM (source-to-target mapping) document against its source CSVs.
+description: Validates STTM (source-to-target mapping) documents in docs/sttm/. Use whenever the user asks whether a mapping or STTM is complete, correct, valid or ready, or asks to review, check or validate one.
 ---
 
 # Validate STTM
@@ -21,7 +21,7 @@ Review the generated STTM and flag any issue that would prevent it from being im
 ## Output
 
 Return a concise validation report containing:
-
+- Start the report with the heading ## validate-sttm report.
 - A pass/fail result for each check.
 - The affected row or target column.
 - A clear issue description and recommended correction.
