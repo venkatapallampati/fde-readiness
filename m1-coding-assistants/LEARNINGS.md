@@ -9,3 +9,10 @@
 |2026-12-12|Copilot reads skills from .github/skills/, not .claude/skills/, and it reads AGENTS.md but not CLAUDE.md. Only the skill row or the "Read skill" step proves a skill ran. Matching output headings only shows its instructions were followed. Widening check 9 caught the 303 vs 576 wording that earlier runs had passed. Fix the source of truth and regenerate. The is_delivered gap only came to light because the generator recorded it as an open question rather than inventing an answer.| Corrections and setup validations|
 |2026-12-12|A subagent can run on a different model. The agent file's output format beat the delegation prompt. The main thread received only the compressed result. | Subagent lessons|
 |2026-12-13| The same prompt in a fresh session can behave differently, for example asking questions one time and guessing the next.When a rule stays implicit, a later run eventually guesses it wrong. Write it into AGENTS.md.Spark doesn't evaluate anything until an action like .count() runs, so a try block around building a DataFrame catches nothing, and failures get blamed on whichever later step calls the action. Run an action inside each step| Coding standards validation|
+|2026-12-13|The tool name is execute_sql_read_only. Your scoped token is doing its job: the assistant can read, but it can't change tables.
+Before the connection worked, Claude Code wouldn't make up an answer ("design figure, not a live count"). Once connected, it answered from data. That before-and-after is the evidence for 1.6.
+Model choice: Copilot again auto-picked MAI Code 2 Flash. That was fine for a lookup like this. Its "1 tool call skipped" step is worth expanding to see what it tried first.
+The setup lessons:
+The two tools need different config files: mcpServers with ${VAR} for Claude Code, servers with ${env:VAR} for VS Code.
+Pasting the warehouse path where the hostname belongs causes ENOTFOUND.
+VS Code has to be fully restarted to pick up a new environment variable.|databricks MCP
