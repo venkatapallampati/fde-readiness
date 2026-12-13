@@ -10,7 +10,7 @@ source_tables:
   - olist_products_dataset
   - product_category_name_translation
 owner: TBD
-version: 0.1
+version: 0.2
 status: draft
 ---
 
@@ -60,6 +60,7 @@ Provides one analysis-ready record for each product, including its Portuguese an
 - `product_category_name` and `product_category_name_english` must be non-null.
 - `product_category_name` and `product_category_name_english` must each have 74 distinct values, including `unknown`.
 - Exactly 610 rows must have `unknown` in both category columns.
+- Exactly 2,668 rows must have `product_category_name_english` equal to `product_category_name`, made up of the 610 `unknown` rows, the 13 untranslated rows and 2,045 rows in the 7 categories whose translation is identical (`audio`, `consoles_games`, `cool_stuff`, `dvds_blu_ray`, `la_cuisine`, `market_place`, `pet_shop`).
 - `product_name_length`, `product_description_length` and `product_photos_qty` must each be null for exactly 610 rows.
 - `product_weight_g` must be null for exactly 6 rows and greater than 0 otherwise.
 - `product_length_cm`, `product_height_cm`, `product_width_cm` and `product_volume_cm3` must each be null for exactly 2 rows and greater than 0 otherwise.
