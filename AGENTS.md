@@ -34,3 +34,4 @@ Shared instructions for every coding assistant. Claude Code reads this through `
 - **Scope:** Change only the files the request needs. Never edit `docs/gold_model.md` or `docs/sttm/` unless the request asks for it. If a request needs a column that isn't in the gold model, stop and ask.
 - **Source layer:** New notebooks read from the lowest layer that has the cleaned columns they need. Never read raw CSVs outside bronze loaders.
 - **Privacy:** Never write email addresses, user names or /Users/... workspace paths into code, docs or logs. Use relative notebook paths.
+- **Bug fixes:** Reproduce the bug with a live query before editing. State the cause and the proposed fix before applying it. After the fix is deployed, verify with a query. Never report a fix as done without that verification.
