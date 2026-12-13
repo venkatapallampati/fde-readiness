@@ -1,12 +1,16 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # dim_product
 # MAGIC
 # MAGIC Builds `fde_lab.gold.dim_product` (one row per `product_id`, full overwrite, SCD Type 1).
 # MAGIC
 # MAGIC - Mapping: `docs/sttm/dim_product.md` (v0.1)
-# MAGIC - Sources: `olist_products_dataset`, `product_category_name_translation`
-# MAGIC - `olist_order_items_dataset` is read only for the orphan-product check.
+# MAGIC - Sources: `fde_lab.bronze.olist_products_dataset`, `fde_lab.bronze.product_category_name_translation` (loaded by `load_bronze_csv`)
+# MAGIC - `fde_lab.bronze.olist_order_items_dataset` is read only for the orphan-product check.
 # MAGIC
 # MAGIC All data quality checks run **before** the write, so a failed load leaves the existing table unchanged.
 
@@ -25,9 +29,9 @@ logger.setLevel(logging.INFO)
 
 # COMMAND ----------
 
-dbutils.widgets.text("source_path", "/Volumes/fde_lab/bronze/olist", "Folder with the raw Olist CSVs")
+dbutils.widgets.text("bronze_schema", "fde_lab.bronze", "Schema with the bronze Olist tables")
 
-SOURCE_PATH = dbutils.widgets.get("source_path").rstrip("/")
+BRONZE_SCHEMA = dbutils.widgets.get("bronze_schema").strip()
 TARGET_TABLE = "fde_lab.gold.dim_product"
 UNKNOWN = "unknown"
 
@@ -54,17 +58,9 @@ def step(name: str):
         raise RuntimeError(f"{TARGET_TABLE}: step '{name}' failed: {error}") from error
 
 
-def read_csv(name: str) -> DataFrame:
-    """Read a raw CSV with every column as a string; empty fields become null."""
-    df = (
-        spark.read.option("header", True)
-        .option("quote", '"')
-        .option("escape", '"')
-        .option("encoding", "UTF-8")
-        .csv(f"{SOURCE_PATH}/{name}.csv")
-    )
-    # Equivalent of utf-8-sig: drop a byte-order mark left on the first header.
-    return df.toDF(*[column.lstrip("﻿").strip('"') for column in df.columns])
+def read_bronze(name: str) -> DataFrame:
+    """Read a bronze table and drop the etl audit columns; source columns stay strings."""
+    return spark.table(f"{BRONZE_SCHEMA}.{name}").drop("etl_source_file", "etl_load_timestamp")
 
 
 def trimmed(column: str):
@@ -85,8 +81,8 @@ def to_int(column: str):
 # COMMAND ----------
 
 with step("read sources"):
-    products_raw = read_csv("olist_products_dataset")
-    translation_raw = read_csv("product_category_name_translation")
+    products_raw = read_bronze("olist_products_dataset")
+    translation_raw = read_bronze("product_category_name_translation")
 
     products_count = products_raw.count()
     translation_count = translation_raw.count()
@@ -201,7 +197,7 @@ with step("data quality checks"):
         .asDict()
     )
 
-    order_items = read_csv("olist_order_items_dataset").select(trimmed("product_id").alias("product_id"))
+    order_items = read_bronze("olist_order_items_dataset").select(trimmed("product_id").alias("product_id"))
     order_items_count = order_items.count()
     actual["orphan_order_items"] = order_items.join(dim_product, on="product_id", how="left_anti").count()
     logger.info(
