@@ -138,7 +138,7 @@ with step("derive columns"):
         F.col("product_id"),
         F.coalesce("product_category_name", F.lit(UNKNOWN)).alias("product_category_name"),
         # A null source category never matches the join, so it falls through to 'unknown'.
-        F.coalesce("product_category_name", "product_category_name_english", F.lit(UNKNOWN)).alias(
+        F.coalesce("product_category_name_english", "product_category_name", F.lit(UNKNOWN)).alias(
             "product_category_name_english"
         ),
         "product_name_length",
