@@ -21,7 +21,7 @@
     "logger = logging.getLogger(\"run_all_bronze_loads\")\n",
     "logger.setLevel(logging.INFO)\n",
     "\n",
-    "NOTEBOOK = \"./load_bronze_csv\"\n",
+    "NOTEBOOK = "./load_bronze_csv",
     "FILES = [\n",
     "    \"olist_customers_dataset.csv\",\n",
     "    \"olist_geolocation_dataset.csv\",\n",
