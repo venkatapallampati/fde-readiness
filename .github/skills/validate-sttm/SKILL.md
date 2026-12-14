@@ -18,7 +18,7 @@ Review the generated STTM and flag any issue that would prevent it from being im
 7. Check that joins identify the source tables, join keys, and relationship cardinality.
 8. Identify any missing nullability, default, or transformation details needed for implementation.
 9. Recompute every number stated anywhere in the document (Business Rules and Data Quality Checks).
-10. Check each worked example in the STTM against the code path and verify that the expected outputs match the actual outputs.
+10. Check that each worked example follows from the Business Rules as written, step by step. If an example only works with a step the rules don't state (for example, trimming after a split), flag the missing step.
 
 ## Output
 

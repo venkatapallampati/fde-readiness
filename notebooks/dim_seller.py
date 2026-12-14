@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC Builds `fde_lab.gold.dim_seller` (one row per `seller_id`, full overwrite, SCD Type 1).
 # MAGIC
-# MAGIC - Mapping: `docs/sttm/dim_seller.md` (v0.2)
+# MAGIC - Mapping: `docs/sttm/dim_seller.md` (v0.3)
 # MAGIC - Sources: `fde_lab.bronze.olist_sellers_dataset`, `fde_lab.bronze.olist_geolocation_dataset` (loaded by `load_bronze_csv`)
 # MAGIC - `fde_lab.bronze.olist_order_items_dataset` is read only for the orphan-seller check.
 # MAGIC
@@ -248,7 +248,8 @@ with step("data quality checks"):
             count_if(F.col("seller_region").isNull()).alias("null_region"),
             count_if(~latitude.between(LAT_MIN, LAT_MAX)).alias("latitude_outside_brazil"),
             count_if(~longitude.between(LNG_MIN, LNG_MAX)).alias("longitude_outside_brazil"),
-            count_if(F.col("seller_city").rlike(r"[@/\\0-9]")).alias("invalid_city_characters"),
+            count_if(latitude.isNull() != longitude.isNull()).alias("coordinate_pair_mismatch"),
+            count_if(F.col("seller_city").rlike(r"[@/\\,0-9]")).alias("invalid_city_characters"),
             *[count_if(F.col(c) != F.trim(F.col(c))).alias(f"untrimmed_{c}") for c in text_columns],
         )
         .first()
@@ -272,6 +273,7 @@ with step("data quality checks"):
         "null_region": 0,
         "latitude_outside_brazil": 0,
         "longitude_outside_brazil": 0,
+        "coordinate_pair_mismatch": 0,
         "invalid_city_characters": 0,
         **{f"untrimmed_{c}": 0 for c in text_columns},
         "orphan_order_items": 0,

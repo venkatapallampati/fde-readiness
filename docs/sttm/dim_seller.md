@@ -10,7 +10,7 @@ source_tables:
   - olist_sellers_dataset
   - olist_geolocation_dataset
 owner: TBD
-version: 0.2
+version: 0.3
 status: draft
 ---
 
@@ -24,7 +24,7 @@ Provides one current, analysis-ready record for each seller, including the selle
 | --- | --- | --- | --- | --- | --- | --- |
 | seller_id | STRING | olist_sellers_dataset.seller_id | STRING(32) | Trim whitespace; primary key; do not generate a surrogate key because the source is a static snapshot with one unique row per seller. | N | Unique identifier for a seller. |
 | seller_zip_code_prefix | STRING | olist_sellers_dataset.seller_zip_code_prefix | STRING(5) | Keep as a string and trim whitespace; validate against `^\d{5}$` to preserve leading zeroes. | N | First five digits of the seller's registered postal address. |
-| seller_city_raw | STRING | olist_sellers_dataset.seller_city | STRING | Trim whitespace; preserve the original source value for audit purposes. | N | Uncleaned seller city as registered in the source. |
+| seller_city_raw | STRING | olist_sellers_dataset.seller_city | STRING | Trim whitespace only; otherwise keep the source value unchanged for audit purposes. | N | Uncleaned seller city as registered in the source. |
 | seller_city | STRING | olist_sellers_dataset.seller_city; olist_geolocation_dataset.geolocation_city | STRING; STRING | See Business Rules: city cleaning. | Y | Cleaned seller city for the registered address. |
 | seller_state | STRING | olist_sellers_dataset.seller_state | STRING(2) | Trim whitespace and uppercase. Validate against the 27 Brazilian state codes; source values use 23 codes. | N | Brazilian state for the seller's registered address. |
 | seller_region | STRING | olist_sellers_dataset.seller_state | STRING(2) | Trim and uppercase the source state, then map to an IBGE macro-region: Norte, Nordeste, Centro-Oeste, Sudeste, or Sul. | N | Brazilian macro-region derived from the seller state. |
@@ -43,7 +43,7 @@ Provides one current, analysis-ready record for each seller, including the selle
 
 - Seller location means the registered seller address, not the location from which goods ship.
 - Seller city cleaning order is: trim whitespace, lowercase, split before the first `/`, `\`, or `,` and trim again, replace `´` with `'`, strip accents (Unicode NFKD-normalize, then remove combining marks), apply the abbreviation lookup (`sbc` → `sao bernardo do campo`), test validity, fall back to geolocation, then set null if no fallback city exists.
-- A cleaned seller city is invalid when it exactly matches a 2-letter Brazilian state code, contains `@`, or contains a digit.
+- A cleaned seller city is invalid when it is blank or null, exactly matches a 2-letter Brazilian state code, contains `@`, or contains a digit.
 - Normalize geolocation city values by trimming, lowercasing, replacing `´` with `'`, and stripping accents before counting candidates. Choose the most frequent value per zip prefix; break ties by selecting the alphabetically first normalized city.
 - Keep parenthetical text in the city, including values such as `arraial d'ajuda (porto seguro)`.
 - Map seller region by state code as follows: Norte = AC, AP, AM, PA, RO, RR, TO; Nordeste = AL, BA, CE, MA, PB, PE, PI, RN, SE; Centro-Oeste = DF, GO, MT, MS; Sudeste = ES, MG, RJ, SP; Sul = PR, RS, SC.
@@ -69,9 +69,11 @@ Provides one current, analysis-ready record for each seller, including the selle
 - `seller_state` must be in the valid Brazilian state-code set.
 - `seller_region` must be non-null.
 - Seller coordinates must be within the Brazil rough bounding box or null.
+- `seller_latitude` and `seller_longitude` must be both null or both non-null.
 - Exactly 7 rows (zip prefixes 02285, 07412, 37708, 71551, 72580, 82040, 91901) have null coordinates.
 - Every `olist_order_items_dataset.seller_id` must resolve to `dim_seller.seller_id`; no orphan sellers are expected.
-- After cleaning or geolocation fallback, `seller_city` must contain no `@`, `/`, `\`, or digits; parenthetical text is permitted.
+- After cleaning or geolocation fallback, `seller_city` must contain no `@`, `/`, `\`, `,`, or digits; parenthetical text is permitted.
+- Every string column must equal its own trimmed value.
 - Any check failure fails the load, except the null-coordinate count, which logs a warning.
 
 # Open Questions
