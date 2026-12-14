@@ -10,7 +10,7 @@ source_tables:
   - olist_sellers_dataset
   - olist_geolocation_dataset
 owner: TBD
-version: 0.1
+version: 0.2
 status: draft
 ---
 
@@ -42,7 +42,7 @@ Provides one current, analysis-ready record for each seller, including the selle
 # Business Rules and Edge Cases
 
 - Seller location means the registered seller address, not the location from which goods ship.
-- Seller city cleaning order is: trim whitespace, lowercase, split before the first `/`, `\`, or `,`, replace `´` with `'`, strip accents (Unicode NFKD-normalize, then remove combining marks), apply the abbreviation lookup (`sbc` → `sao bernardo do campo`), test validity, fall back to geolocation, then set null if no fallback city exists.
+- Seller city cleaning order is: trim whitespace, lowercase, split before the first `/`, `\`, or `,` and trim again, replace `´` with `'`, strip accents (Unicode NFKD-normalize, then remove combining marks), apply the abbreviation lookup (`sbc` → `sao bernardo do campo`), test validity, fall back to geolocation, then set null if no fallback city exists.
 - A cleaned seller city is invalid when it exactly matches a 2-letter Brazilian state code, contains `@`, or contains a digit.
 - Normalize geolocation city values by trimming, lowercasing, replacing `´` with `'`, and stripping accents before counting candidates. Choose the most frequent value per zip prefix; break ties by selecting the alphabetically first normalized city.
 - Keep parenthetical text in the city, including values such as `arraial d'ajuda (porto seguro)`.
@@ -56,7 +56,7 @@ Provides one current, analysis-ready record for each seller, including the selle
 |---|---|---|
 | `sbc/sp`, `sbc` | `sao bernardo do campo` | Split before `/` when present, then apply the `sbc` abbreviation lookup. |
 | `novo hamburgo, rio grande do sul, brasil` | `novo hamburgo` | Split before the first comma. |
-| `sp / sp` | `sao paulo` | Split to `sp`; recognize it as a state code and use the most frequent normalized geolocation city for the zip prefix. |
+| `sp / sp` | `sao paulo` | Split to `sp ` and trim to `sp`; recognize it as a state code and use the most frequent normalized geolocation city for the zip prefix. |
 | `04482255` | `rio de janeiro` | Detect a digit and use the most frequent normalized geolocation city for the zip prefix. |
 | `vendas@creditparts.com.br` | `maringa` | Detect `@` and use the most frequent normalized geolocation city for the zip prefix. |
 | `santa barbara d´oeste` | `santa barbara d'oeste` | Replace `´` with `'`. |

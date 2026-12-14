@@ -28,6 +28,7 @@ Shared instructions for every coding assistant. Claude Code reads this through `
     - Use `docs/gold_model.md` as the source of truth for each table's grain, columns and business definitions.
 - **Naming:** Use `snake_case`; prefix dimensions with `dim_` and facts with `fact_`; use the `fde_lab.gold.*` catalog/schema pattern; end date columns with `_date` and start flags with `is_`.
 - **Null handling:** A derived flag is null when an input it depends on is null (unknown), never false.
+- **Text output:** Every cleaned string column must equal its own `trim()`; trim again after any split or replace, and add a DQ check for it.
 - **Error handling:** Wrap each transformation step so any failure is re-raised with the table name and step. Never use bare `except`.
 - **Logging:** Use a standard logger configured so INFO messages appear in notebook output (for example `logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", force=True)`); log row counts into and out of each transformation.
 - **Tool files:** The Claude Code versions in `.claude/` are the originals. When one changes, copy the change to its `.github/` mirror in the same commit.

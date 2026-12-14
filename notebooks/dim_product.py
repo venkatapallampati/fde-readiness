@@ -179,6 +179,8 @@ with step("data quality checks"):
         "product_volume_cm3",
     ]
     attribute_columns = ["product_name_length", "product_description_length", "product_photos_qty"]
+    # AGENTS.md Text output rule: every string column must equal its own trim.
+    text_columns = [name for name, data_type in dim_product.dtypes if data_type == "string"]
 
     actual = (
         dim_product.agg(
@@ -194,6 +196,7 @@ with step("data quality checks"):
             count_if(category_english == category).alias("same_category_name"),
             *[count_if(F.col(c).isNull()).alias(f"null_{c}") for c in attribute_columns + measure_columns],
             *[count_if(F.col(c) <= 0).alias(f"not_positive_{c}") for c in measure_columns],
+            *[count_if(F.col(c) != F.trim(F.col(c))).alias(f"untrimmed_{c}") for c in text_columns],
         )
         .first()
         .asDict()
@@ -221,6 +224,7 @@ with step("data quality checks"):
         "null_product_weight_g": EXPECTED_NULL_WEIGHT_ROWS,
         **{f"null_{c}": EXPECTED_NULL_DIMENSION_ROWS for c in measure_columns if c != "product_weight_g"},
         **{f"not_positive_{c}": 0 for c in measure_columns},
+        **{f"untrimmed_{c}": 0 for c in text_columns},
         "orphan_order_items": 0,
     }
 

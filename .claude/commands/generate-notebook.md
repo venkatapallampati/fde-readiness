@@ -3,15 +3,13 @@ Generate a python notebook for the target table specified in `$ARGUMENTS`.
 ## Input
 
 - Parse the target table name from `$ARGUMENTS` in either bare-name format (for example, `dim_customer`) or fully qualified format (for example, `fde_lab.gold.dim_customer`). Use the bare table name for the output filename.
-- Read `docs/sttm/<table_name>.md` first; apply its mapping, transformation rules, joins and data quality checks.
+- Read `docs/sttm/<table>.md` first; apply its mapping, transformation rules, joins and data quality checks.
 - Read `docs/gold_model.md` for the target table's grain, columns and business definitions; use only those definitions.
-- If the STTM and gold_model.md disagree, stop and ask.
-
-
-
+- If the STTM and `gold_model.md` disagree, stop and ask.
 
 ## Requirements
-- Follow `docs/sttm/<table_name>.md` exactly, and use only its mapping, joins, rules and DQ checks.
+
+- Follow `docs/sttm/<table>.md` exactly, and use only its mapping, joins, rules and DQ checks.
 - Follow `notebooks/dim_product.py` structure: header with Mapping: … (vN), step() wrapper, read from bronze, DQ checks before the write.
 - Hard-code every expected DQ value from the STTM.
 - Put cross-table checks marked "run after X loads" at the end.
@@ -21,9 +19,14 @@ Generate a python notebook for the target table specified in `$ARGUMENTS`.
 - Read the STTM's version and write it into the header's Mapping: line.
 
 ## Verification
+
 - After saving, apply the `validate-notebook` skill's checks.
-- Review its output, fix any syntax, validation failures, and only then report the generated output file path.
+- For every worked example in the STTM (for example, the city cleaning examples), trace the raw value through the code and show the output. Every example must produce the STTM's expected value.
+- Where the Databricks SQL MCP server is available, run read-only queries on bronze that reproduce the transformation for those examples and for each expected DQ value. If it is not available, say so; do not skip silently.
+- Fix any syntax error, validation failure or example mismatch, and only then report the generated output file path.
 
 ## Output
+
 - Save the generated notebook to `notebooks/<table>.py`, replacing `<table>` with the target table name from `$ARGUMENTS`.
-- Report the output file path after generation.
+- Report the output file path, the `validate-notebook` report and the example results.
+- List every judgement call the STTM did not spell out, with the choice made and why. If there are none, write "Judgement calls: None".
