@@ -20,6 +20,10 @@ Review the generated STTM and flag any issue that would prevent it from being im
 9. Recompute every number stated anywhere in the document (Business Rules and Data Quality Checks).
 10. Check that each worked example follows from the Business Rules as written, step by step. If an example only works with a step the rules don't state (for example, trimming after a split), flag the missing step.
 
+## Source data
+
+`data/olist/` is gitignored, so file search will not list it. For checks 4 and 9, read the CSVs directly by path, for example with a Python script run in the terminal. Never report the source data as unavailable without trying that first.
+
 ## Output
 
 Return a concise validation report containing:
