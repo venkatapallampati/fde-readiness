@@ -11,7 +11,7 @@ source_tables:
   - olist_orders_dataset
   - olist_customers_dataset
 owner: TBD
-version: 0.1
+version: 0.2
 status: draft
 ---
 
@@ -47,7 +47,7 @@ Provides one analysis-ready record for each item line in an order, with its prod
 
 # Business Rules and Edge Cases
 
-- Source parsing: empty CSV fields are null. Timestamps use the format `yyyy-MM-dd HH:mm:ss`.
+- Source parsing: read from the `fde_lab.bronze.*` tables of the same names (`olist_order_items_dataset`, `olist_orders_dataset`, `olist_customers_dataset`). Bronze columns are strings; trim them, treat empty strings as null, and cast to the target types. Timestamps are strings in the format `yyyy-MM-dd HH:mm:ss`.
 - There is no quantity column. Each unit is its own row, so count rows to count units.
 - Orders with no items have no row in this table, so the table covers 98,666 orders.
 - Revenue from this table is the sum of `price` where `is_delivered` is true. Filtering on `order_status = 'delivered'` alone includes 8 orders with no delivery date and gives 13,221,498.11 instead of 13,220,248.93.
@@ -68,7 +68,8 @@ Provides one analysis-ready record for each item line in an order, with its prod
 - `is_delivered` must match `fact_orders.is_delivered` for every `order_id` (run after `fact_orders` loads).
 - `price` must be greater than 0 and `freight_value` must be 0 or greater.
 - Active sellers must equal 2,558.
-- `order_status`, `is_delivered`, `order_purchase_date` and `customer_unique_id` must be non-null.
+- `product_id`, `seller_id`, `price`, `freight_value`, `shipping_limit_date`, `order_status`, `is_delivered`, `order_purchase_date` and `customer_unique_id` must be non-null.
+- Every string column must equal its own trimmed value.
 - Every `product_id`, `seller_id`, `customer_unique_id` and `order_purchase_date` must resolve to `dim_product`, `dim_seller`, `dim_customer` and `dim_date` (run after those tables load).
 - `is_shipped_late_to_carrier` must be true for 10,423 rows, false for 101,033 and null for 1,194.
 - Rows with `shipping_limit_date` after 2018-12-31 are flagged; 4 are expected. This check logs a warning.

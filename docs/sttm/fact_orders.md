@@ -13,7 +13,7 @@ source_tables:
   - olist_order_payments_dataset
   - olist_order_reviews_dataset
 owner: TBD
-version: 0.1
+version: 0.2
 status: draft
 ---
 
@@ -40,7 +40,7 @@ Provides one analysis-ready record per order, in any status, combining the order
 | items_price_total | DECIMAL(12,2) | olist_order_items_dataset.price | DECIMAL | Cast `price` to DECIMAL(12,2), then sum per `order_id`; coalesce to 0 when the order has no items. | N | Total item price of the order, excluding freight. |
 | freight_total | DECIMAL(12,2) | olist_order_items_dataset.freight_value | DECIMAL | Cast `freight_value` to DECIMAL(12,2), then sum per `order_id`; coalesce to 0 when the order has no items. | N | Total freight charged on the order; reported separately from revenue. |
 | payment_total | DECIMAL(12,2) | olist_order_payments_dataset.payment_value | DECIMAL | Cast `payment_value` to DECIMAL(12,2), then sum per `order_id`; null when the order has no payment rows. Do not coalesce to 0. | Y | Amount the customer paid. Not revenue. |
-| payment_type_primary | STRING | olist_order_payments_dataset.payment_type; olist_order_payments_dataset.payment_sequential | STRING; INT | `payment_type` of the order's payment row with the lowest `payment_sequential`, compared as an integer; null when the order has no payment rows. | Y | Main payment method of the order: the first payment by sequence. |
+| payment_type_primary | STRING | olist_order_payments_dataset.payment_type; olist_order_payments_dataset.payment_sequential | STRING; INT | `payment_type` of the order's payment row with the lowest `payment_sequential`, compared as an integer; trim whitespace; null when the order has no payment rows. | Y | Main payment method of the order: the first payment by sequence. |
 | payment_installments_max | INT | olist_order_payments_dataset.payment_installments | INT | Cast to INT, then take the maximum per `order_id`; null when the order has no payment rows. | Y | Highest installment count across the order's payments. |
 | is_delivered | BOOLEAN | olist_orders_dataset.order_status; olist_orders_dataset.order_delivered_customer_date | STRING; TIMESTAMP | `order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL`. | N | Delivered order, per the gold model. |
 | is_on_time | BOOLEAN | olist_orders_dataset.order_delivered_customer_date; olist_orders_dataset.order_estimated_delivery_date | TIMESTAMP; TIMESTAMP | When `is_delivered`: `to_date(order_delivered_customer_date) <= to_date(order_estimated_delivery_date)`. Null when not delivered. | Y | Order delivered on or before the estimated date. |
@@ -63,7 +63,7 @@ Provides one analysis-ready record per order, in any status, combining the order
 
 # Business Rules and Edge Cases
 
-- Source parsing: empty CSV fields are null. Timestamps use the format `yyyy-MM-dd HH:mm:ss`.
+- Source parsing: read from the `fde_lab.bronze.*` tables of the same names (`olist_orders_dataset`, `olist_customers_dataset`, `olist_order_items_dataset`, `olist_order_payments_dataset`, `olist_order_reviews_dataset`). Bronze columns are strings; trim them, treat empty strings as null, and cast to the target types. Timestamps are strings in the format `yyyy-MM-dd HH:mm:ss`.
 - Items, payments and reviews are each one-to-many from orders. Aggregate each to `order_id` before joining, so amounts are never multiplied.
 - Delivered order means `order_status = 'delivered'` and a non-null `order_delivered_customer_date`. 8 orders with status `delivered` have no delivery date and are not counted as delivered.
 - On-time delivery compares dates. The estimate is stored at midnight, so a timestamp comparison gives an on-time rate of 91.9% instead of the correct 93.2%.
@@ -93,6 +93,8 @@ Provides one analysis-ready record per order, in any status, combining the order
 - `delivery_days` must be 0 or greater.
 - `payment_total`, `payment_type_primary` and `payment_installments_max` must be null for exactly 1 order.
 - `is_reviewed` must be false, and `review_score` null, for exactly 768 orders; every other `review_score` must be between 1 and 5.
+- `customer_id`, `order_status`, `order_purchase_timestamp`, `order_estimated_delivery_date`, `order_purchase_date`, `item_count`, `seller_count`, `items_price_total`, `freight_total`, `is_delivered`, `is_canceled_or_unavailable` and `is_reviewed` must be non-null.
+- Every string column must equal its own trimmed value.
 - Any check failure fails the load.
 
 # Open Questions

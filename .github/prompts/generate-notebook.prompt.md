@@ -20,7 +20,9 @@ Generate a python notebook for the target table the user typed after `/generate-
 - Follow `docs/sttm/<table>.md` exactly, and use only its mapping, joins, rules and DQ checks.
 - Follow `notebooks/dim_product.py` structure: header with Mapping: … (vN), step() wrapper, read from bronze, DQ checks before the write.
 - Hard-code every expected DQ value from the STTM.
-- Put cross-table checks marked "run after X loads" at the end.
+- Place cross-table checks by direction:
+  - Upstream (the other table loads before this one, for example a fact checking its dimensions): run the check before the write, and fail if that table does not exist.
+  - Downstream (the other table loads after this one, for example a dimension checking a fact): run the check after the write, and log it as deferred if that table does not exist yet.
 - Don't edit the STTM. If something in it is unclear, stop and ask.
 - Do not invent business definitions or mappings when the source evidence is insufficient.
 - If `notebooks/<table>.py` already exists, stop and ask before overwriting.

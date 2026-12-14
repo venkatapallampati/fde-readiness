@@ -9,7 +9,7 @@ scd_type: 1
 source_tables:
   - olist_order_reviews_dataset
 owner: TBD
-version: 0.1
+version: 0.2
 status: draft
 ---
 
@@ -53,7 +53,9 @@ Provides one analysis-ready record for each review and order pair, with its scor
 
 - Gold row count must equal 99,224, and `review_id` plus `order_id` must be unique and non-null.
 - `count(distinct order_id)` must equal 98,673.
-- `review_score` must be between 1 and 5.
+- `review_score` must be non-null and between 1 and 5; a null score fails the check.
+- `review_sentiment`, `is_commented`, `review_creation_date`, `review_answer_timestamp` and `is_latest_for_order` must be non-null.
+- Every string column must equal its own trimmed value.
 - `review_sentiment` must be `positive` for 76,470 rows, `neutral` for 8,179 and `negative` for 14,575.
 - `review_comment_title` must be null for exactly 87,658 rows, and `review_comment_message` for exactly 58,274 rows.
 - `is_commented` must be true for exactly 40,950 rows.
