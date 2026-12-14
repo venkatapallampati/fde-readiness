@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", force=True)
 logger = logging.getLogger("dim_product")
 logger.setLevel(logging.INFO)
 

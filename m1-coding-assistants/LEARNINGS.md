@@ -15,4 +15,10 @@ Model choice: Copilot again auto-picked MAI Code 2 Flash. That was fine for a lo
 The setup lessons:
 The two tools need different config files: mcpServers with ${VAR} for Claude Code, servers with ${env:VAR} for VS Code.
 Pasting the warehouse path where the hostname belongs causes ENOTFOUND.
-VS Code has to be fully restarted to pick up a new environment variable.|databricks MCP
+VS Code has to be fully restarted to pick up a new environment variable.|databricks MCP|
+|2026-12-13|with the Module 1 lessons not yet recorded, while they're fresh:
+The test pattern from 1.4 and 1.5: when a run goes wrong, write the rule into AGENTS.md, and the next run changes.
+Copilot's auto-selected light model made edits to resolve a conflict between rules, where a stronger model would have asked.
+The scoped read-only token.
+Keeping a local-only commit on main causes a merge conflict on the next pull.|Module 1 end.|
+|2026-12-14| Added generate notebook command, valdate-notebook skills| Module 1.|

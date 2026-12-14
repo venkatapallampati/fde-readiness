@@ -41,7 +41,7 @@ Provides one analysis-ready record for each review and order pair, with its scor
 
 # Business Rules and Edge Cases
 
-- Source parsing: comment text spans several lines and contains double quotes, so read the CSV with multi-line support, using `"` as both the quote and escape character. Empty fields are null. Timestamps use the format `yyyy-MM-dd HH:mm:ss`.
+- Source parsing: read from `fde_lab.bronze.olist_order_reviews_dataset`; the bronze loader already handled multi-line comments and embedded quotes. Empty fields are null. Timestamps are strings in the format `yyyy-MM-dd HH:mm:ss`.
 - Comment cleaning: remove leading and trailing whitespace, including tabs and line breaks (for example `regexp_replace(value, '^\\s+|\\s+$', '')`), then convert an empty string to null. Spark `trim()` alone removes only spaces. Line breaks inside the text are kept.
 - `review_id` alone is not unique: 789 IDs repeat, covering 1,603 rows. All rows are kept.
 - 547 orders have more than one review. The latest is chosen by `review_answer_timestamp`, then by highest `review_id`. No order currently ties on the timestamp.

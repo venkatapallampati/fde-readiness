@@ -29,7 +29,7 @@ Shared instructions for every coding assistant. Claude Code reads this through `
 - **Naming:** Use `snake_case`; prefix dimensions with `dim_` and facts with `fact_`; use the `fde_lab.gold.*` catalog/schema pattern; end date columns with `_date` and start flags with `is_`.
 - **Null handling:** A derived flag is null when an input it depends on is null (unknown), never false.
 - **Error handling:** Wrap each transformation step so any failure is re-raised with the table name and step. Never use bare `except`.
-- **Logging:** Use a standard logger configured so INFO messages appear in notebook output (for example `logging.basicConfig(..., force=True)`); log row counts into and out of each transformation.
+- **Logging:** Use a standard logger configured so INFO messages appear in notebook output (for example `logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", force=True)`); log row counts into and out of each transformation.
 - **Tool files:** The Claude Code versions in `.claude/` are the originals. When one changes, copy the change to its `.github/` mirror in the same commit.
 - **Scope:** Change only the files the request needs. Never edit `docs/gold_model.md` or `docs/sttm/` unless the request asks for it. If a request needs a column that isn't in the gold model, stop and ask.
 - **Source layer:** New notebooks read from the lowest layer that has the cleaned columns they need. Never read raw CSVs outside bronze loaders.

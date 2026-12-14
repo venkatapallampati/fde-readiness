@@ -40,7 +40,7 @@ Provides one analysis-ready record for each product, including its Portuguese an
 | Source Table | Alias | Join Type | Join Key | Cardinality | Filter / Pre-aggregation |
 |---|---|---|---|---|---|
 | olist_products_dataset | products | Base | product_id | One row per product | Keep all 32,951 product rows. |
-| product_category_name_translation | translation | Left | products.product_category_name = translation.product_category_name | Many-to-one (71 rows, one per category) | Read as `utf-8-sig` to remove the byte-order mark. Join on the trimmed source category, before the `unknown` default is applied. |
+| product_category_name_translation | translation | Left | products.product_category_name = translation.product_category_name | Many-to-one (71 rows, one per category) | Read from `fde_lab.bronze.product_category_name_translation`. Join on the trimmed source category, before the `unknown` default is applied.|
 
 # Business Rules and Edge Cases
 

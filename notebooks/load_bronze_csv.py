@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 
 from pyspark.sql import functions as F
 
-logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", force=True)
 logger = logging.getLogger("load_bronze_csv")
 logger.setLevel(logging.INFO)
 

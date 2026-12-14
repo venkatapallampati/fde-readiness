@@ -2,7 +2,7 @@
 title: Olist Gold model
 catalog_schema: fde_lab.gold
 owner: TBD
-version: 0.1
+version: 0.2
 status: draft
 ---
 
@@ -170,6 +170,12 @@ One row per review and order pair. Review text is Portuguese and feeds the RAG m
 
 # Open Questions
 
-- **Q1:** Should revenue include `shipped` and `invoiced` orders, not just delivered? | **Impact:** Revenue, AOV | **Proposed default:** Delivered only; use GMV for "all sales activity".
-- **Q2:** Is a 12-month window right for "active customer" and "active seller"? Decide both together so they stay consistent. | **Impact:** Active customer count (66,859), active seller count (2,558) | **Proposed default:** 12 months up to the as-of date for both.
-- **Q3:** For people who moved, should customer location be the most recent order or the most frequent? | **Impact:** `dim_customer` location columns (250 people) | **Proposed default:** Most recent order.
+None.
+
+# Decisions
+
+| Date | Question | Decision | Impact |
+|---|---|---|---|
+| 2026-12-13 | Should revenue include `shipped` and `invoiced` orders? | No. **Revenue** counts delivered orders only; **GMV** covers all sales activity except `canceled` and `unavailable`. | Revenue 13,220,248.93; AOV 137.04 |
+| 2026-12-13 | Is a 12-month window right for "active"? | Yes, for both **Active customer** and **Active seller**: 12 months up to the as-of date, so the two stay consistent. | Active customers 66,859; active sellers 2,558 |
+| 2026-12-13 | For people who moved, which location does `dim_customer` use? | The **most recent order** (tie-break: highest `order_id`). | `dim_customer` location columns (250 people) |
