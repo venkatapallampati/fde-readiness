@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC Builds `fde_lab.gold.dim_product` (one row per `product_id`, full overwrite, SCD Type 1).
 # MAGIC
-# MAGIC - Mapping: `docs/sttm/dim_product.md` (v0.1)
+# MAGIC - Mapping: `docs/sttm/dim_product.md` (v0.2)
 # MAGIC - Sources: `fde_lab.bronze.olist_products_dataset`, `fde_lab.bronze.product_category_name_translation` (loaded by `load_bronze_csv`)
 # MAGIC - `fde_lab.bronze.olist_order_items_dataset` is read only for the orphan-product check.
 # MAGIC
@@ -39,6 +39,7 @@ UNKNOWN = "unknown"
 EXPECTED_ROWS = 32951
 EXPECTED_DISTINCT_CATEGORIES = 74
 EXPECTED_NO_CATEGORY_ROWS = 610
+EXPECTED_SAME_NAME_ROWS = 2668
 EXPECTED_NULL_WEIGHT_ROWS = 6
 EXPECTED_NULL_DIMENSION_ROWS = 2
 
@@ -190,6 +191,7 @@ with step("data quality checks"):
             F.countDistinct(category_english).alias("distinct_category_english"),
             count_if((category == UNKNOWN) & (category_english == UNKNOWN)).alias("unknown_in_both"),
             count_if((category == UNKNOWN) | (category_english == UNKNOWN)).alias("unknown_in_either"),
+            count_if(category_english == category).alias("same_category_name"),
             *[count_if(F.col(c).isNull()).alias(f"null_{c}") for c in attribute_columns + measure_columns],
             *[count_if(F.col(c) <= 0).alias(f"not_positive_{c}") for c in measure_columns],
         )
@@ -214,6 +216,7 @@ with step("data quality checks"):
         "distinct_category_english": EXPECTED_DISTINCT_CATEGORIES,
         "unknown_in_both": EXPECTED_NO_CATEGORY_ROWS,
         "unknown_in_either": EXPECTED_NO_CATEGORY_ROWS,
+        "same_category_name": EXPECTED_SAME_NAME_ROWS,
         **{f"null_{c}": EXPECTED_NO_CATEGORY_ROWS for c in attribute_columns},
         "null_product_weight_g": EXPECTED_NULL_WEIGHT_ROWS,
         **{f"null_{c}": EXPECTED_NULL_DIMENSION_ROWS for c in measure_columns if c != "product_weight_g"},
