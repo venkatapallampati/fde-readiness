@@ -12,7 +12,7 @@ source_tables:
   - olist_geolocation_dataset
 owner: TBD
 version: 0.2
-status: draft
+status: reviewed
 ---
 
 # Purpose

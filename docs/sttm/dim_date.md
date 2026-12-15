@@ -9,7 +9,7 @@ scd_type: 0
 source_tables: []
 owner: TBD
 version: 0.1
-status: draft
+status: reviewed
 ---
 
 # Purpose

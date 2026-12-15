@@ -11,7 +11,7 @@ source_tables:
   - product_category_name_translation
 owner: TBD
 version: 0.2
-status: draft
+status: reviewed
 ---
 
 # Purpose

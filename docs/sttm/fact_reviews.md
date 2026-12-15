@@ -10,7 +10,7 @@ source_tables:
   - olist_order_reviews_dataset
 owner: TBD
 version: 0.2
-status: draft
+status: reviewed
 ---
 
 # Purpose
