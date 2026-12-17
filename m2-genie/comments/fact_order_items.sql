@@ -18,7 +18,7 @@ ALTER TABLE fde_lab.gold.fact_order_items ALTER COLUMN freight_value COMMENT 'Fr
 
 ALTER TABLE fde_lab.gold.fact_order_items ALTER COLUMN shipping_limit_date COMMENT 'Shipping limit recorded for the item. A full timestamp. For sales date filters and time windows use order_purchase_date. For late handoff to the carrier use is_shipped_late_to_carrier.';
 
-ALTER TABLE fde_lab.gold.fact_order_items ALTER COLUMN order_status COMMENT 'Current lifecycle status of the order. For delivered orders use is_delivered, not this column. Used to filter GMV; see price. Used to filter Active seller; see seller_id.';
+ALTER TABLE fde_lab.gold.fact_order_items ALTER COLUMN order_status COMMENT 'Last lifecycle status recorded for the order in the snapshot. For delivered orders use is_delivered, not this column. Used to filter GMV; see price. Used to filter Active seller; see seller_id. A status other than delivered, canceled or unavailable does not mean the order is still in progress.';
 
 ALTER TABLE fde_lab.gold.fact_order_items ALTER COLUMN is_delivered COMMENT 'The item belongs to a delivered order, per the gold model. Delivered order: order_status = delivered and order_delivered_customer_date is not null. True when both hold, otherwise false. Filter on this flag, not on order_status alone, which includes delivered orders with no delivery date. Used to filter Revenue; see price.';
 

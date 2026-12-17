@@ -2,7 +2,7 @@
 title: Olist Gold model
 catalog_schema: fde_lab.gold
 owner: TBD
-version: 0.2
+version: 0.3
 status: draft
 ---
 
@@ -13,6 +13,8 @@ The design source for every Gold STTM. `/generate-sttm` reads this file for a ta
 - Data facts and join rules: `docs/data_profile.md`
 - Usable window for trends: 2017-01-01 to 2018-08-31 (2016 and post-August 2018 are sparse)
 - Data "as-of" date: **2018-10-17** (latest `order_purchase_timestamp`). Relative periods such as "last 12 months" are measured from this date, never from `current_date()`.
+- Currency: every amount (item `price`, `freight_value`, `payment_value` and the totals built from them) is in Brazilian reais (BRL, shown as R$). Never label amounts with $ or USD.
+- Order status: `order_status` is the last status recorded in the snapshot, not a live state. Most orders still `shipped`, `invoiced` or `processing` were placed months before the as-of date, so they are not known to be in progress.
 
 ## Table list
 
@@ -179,3 +181,4 @@ None.
 | 2026-12-13 | Should revenue include `shipped` and `invoiced` orders? | No. **Revenue** counts delivered orders only; **GMV** covers all sales activity except `canceled` and `unavailable`. | Revenue 13,220,248.93; AOV 137.04 |
 | 2026-12-13 | Is a 12-month window right for "active"? | Yes, for both **Active customer** and **Active seller**: 12 months up to the as-of date, so the two stay consistent. | Active customers 66,859; active sellers 2,558 |
 | 2026-12-13 | For people who moved, which location does `dim_customer` use? | The **most recent order** (tie-break: highest `order_id`). | `dim_customer` location columns (250 people) |
+| 2026-12-17 | Which currency are the amounts in? | Brazilian reais (BRL, R$), the currency of the Olist marketplace. Genie labelled revenue as $ because no source named the currency. | All amount columns; Genie answers |
