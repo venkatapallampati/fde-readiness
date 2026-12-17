@@ -1,8 +1,8 @@
 ---
 space: Olist order fulfilment
 catalog_schema: fde_lab.gold
-sources: docs/gold_model.md (v0.3), m2-genie/comments/*.sql
-version: 0.2
+sources: docs/gold_model.md (v0.4), m2-genie/comments/*.sql
+version: 0.4
 status: draft
 ---
 
@@ -60,7 +60,7 @@ Paste the numbered list as is.
 9. City values are lowercase with no accents. Write city filters the same way, for example customer_city = 'sao paulo'.
 10. Round money to 2 decimals and rates to 1 decimal place as a percentage. Compute every share or percentage from unrounded values, and round only the final number. Say which definition you used, for example "Revenue (delivered orders, excluding freight)".
 11. All amounts are Brazilian reais. Label them BRL or R$, never $ or USD.
-12. Report only what the query results show. Do not add business conclusions or explanations that the results do not support (for example, "strong fulfilment" or "normal pipeline"). The data is a snapshot as of 2018-10-17, so an order still shipped or processing from 2017 is not in flight. If a reason is not in the data, say so. Do not describe what an order status means beyond its name; order_status is the last recorded status, not a live state.
+12. Report only what the query results show; do not add business conclusions the results do not support. The data is a snapshot as of 2018-10-17. For orders not delivered, canceled or unavailable, report their age (days from order_purchase_date to 2018-10-17) and call them "not delivered as of the snapshot". Never describe them as in transit, in the pipeline, with carriers or being prepared.
 13. Join keys (all many to one, left to right):
 - fact_orders.customer_unique_id = dim_customer.customer_unique_id
 - fact_orders.order_purchase_date = dim_date.calendar_date
@@ -71,7 +71,9 @@ Paste the numbered list as is.
 - fact_order_items.order_purchase_date = dim_date.calendar_date
 fact_order_items already has order_status, is_delivered, order_purchase_date and customer_unique_id; join it to fact_orders only for order-level columns.
 
-**Left undefined on purpose (assignment 2.2):** "sales" and "sales volume". They could mean Revenue, GMV, order count or item count. Ask Genie a "sales" question first, record the answer, then fix it here or in the example SQL. Do not add the fix before the baseline is recorded.
+14. Sales means GMV: the sum of items_price_total where is_canceled_or_unavailable = false, excluding freight. Label it "Sales (GMV, excluding freight)". Revenue is delivered merchandise value at seller listing prices, not Olist commission income. Olist commission, fees and profit are not in this data; if asked for them, say so.
+
+**History (assignment 2.2):** "sales" was left undefined until a baseline was recorded on 2026-12-17. Genie then answered "What were total sales?" with revenue (13,220,248.93) by reusing the revenue example query, and did not say the term was ambiguous. Rule 14 and the "What were total sales?" example fix it; see the gold model Decisions.
 
 # Example SQL queries
 
@@ -93,6 +95,16 @@ Expected: 13,494,400.74
 
 ```sql
 SELECT ROUND(SUM(items_price_total), 2) AS gmv
+FROM fde_lab.gold.fact_orders
+WHERE is_canceled_or_unavailable = false;
+```
+
+### What were total sales?
+
+Expected: 13,494,400.74, labelled "Sales (GMV, excluding freight)"
+
+```sql
+SELECT ROUND(SUM(items_price_total), 2) AS sales_gmv
 FROM fde_lab.gold.fact_orders
 WHERE is_canceled_or_unavailable = false;
 ```
@@ -137,6 +149,25 @@ Expected: 93.2 (89,936 on time of 96,470 delivered)
 ```sql
 SELECT ROUND(100 * COUNT_IF(is_on_time) / COUNT_IF(is_delivered), 1) AS on_time_delivery_rate_pct
 FROM fde_lab.gold.fact_orders;
+```
+
+### Break down the difference between GMV and revenue by order status
+
+Expected (checked on fde_lab.gold, 2026-12-17): 6 rows summing to 274,151.81. shipped 1,107 orders, 150,727.44 (55.0%), median 283 days before the as-of date; invoiced 314, 61,526.37 (22.4%), 335 days; processing 301, 60,439.22 (22.0%), 393 days; delivered without a delivery date 8, 1,249.18 (0.5%); approved 2, 209.60 (0.1%); created 5, 0.00.
+
+```sql
+SELECT order_status,
+       COUNT(*) AS orders,
+       ROUND(SUM(items_price_total), 2) AS gap_value,
+       ROUND(100 * SUM(items_price_total) / SUM(SUM(items_price_total)) OVER (), 1) AS share_of_gap_pct,
+       MIN(order_purchase_date) AS oldest_purchase,
+       MAX(order_purchase_date) AS newest_purchase,
+       CAST(percentile(datediff(DATE'2018-10-17', order_purchase_date), 0.5) AS INT) AS median_days_before_as_of
+FROM fde_lab.gold.fact_orders
+WHERE is_canceled_or_unavailable = false
+  AND is_delivered = false
+GROUP BY order_status
+ORDER BY gap_value DESC;
 ```
 
 ### What is revenue by market?

@@ -2,7 +2,7 @@
 title: Olist Gold model
 catalog_schema: fde_lab.gold
 owner: TBD
-version: 0.3
+version: 0.4
 status: draft
 ---
 
@@ -45,8 +45,9 @@ These are the approved definitions for Genie instructions, STTM derivations and 
 | **On-time delivery** | A delivered order where the **date** part of `order_delivered_customer_date` ≤ `order_estimated_delivery_date`. Compare dates, not timestamps: the estimate is stored at midnight, so a timestamp comparison wrongly marks same-day deliveries late. | 89,936 |
 | **Late delivery** | A delivered order that is not on time. | 6,534 |
 | **On-time delivery rate** | On-time deliveries ÷ delivered orders. Non-delivered orders are excluded from both sides. | 93.2% (91.9% if timestamps are compared: the wrong answer) |
-| **Revenue** | Sum of item `price` for **delivered orders** (per the **Delivered order** definition: status `delivered` **and** a delivery date). Excludes freight. | 13,220,248.93 (13,221,498.11 if the delivery-date condition is wrongly dropped: the 8 dateless delivered orders hold 1,249.18) |
+| **Revenue** | Sum of item `price` for **delivered orders** (per the **Delivered order** definition: status `delivered` **and** a delivery date). Excludes freight. This is delivered merchandise value at seller listing prices, not Olist's own commission income, which is not in this dataset. | 13,220,248.93 (13,221,498.11 if the delivery-date condition is wrongly dropped: the 8 dateless delivered orders hold 1,249.18) |
 | **GMV (gross merchandise value)** | Sum of item `price` for all orders except `canceled` and `unavailable`. Excludes freight. | 13,494,400.74 |
+| **Sales** | Same as **GMV**. Always label it "Sales (GMV, excluding freight)". | 13,494,400.74 |
 | **Freight** | Sum of `freight_value`. Always reported separately from revenue. | 2,251,909.54 (all orders) |
 | **Average order value (AOV)** | Revenue ÷ delivered orders that have items (all 96,470 delivered orders have items). | 137.04 |
 | **Payment value** | Amount the customer paid (`payment_value`). Not the same as revenue: it includes freight and installment effects, and differs from price + freight by more than 0.01 for 303 of the 98,665 orders that have both items and payments. Never use it for revenue. | — |
@@ -182,3 +183,4 @@ None.
 | 2026-12-13 | Is a 12-month window right for "active"? | Yes, for both **Active customer** and **Active seller**: 12 months up to the as-of date, so the two stay consistent. | Active customers 66,859; active sellers 2,558 |
 | 2026-12-13 | For people who moved, which location does `dim_customer` use? | The **most recent order** (tie-break: highest `order_id`). | `dim_customer` location columns (250 people) |
 | 2026-12-17 | Which currency are the amounts in? | Brazilian reais (BRL, R$), the currency of the Olist marketplace. Genie labelled revenue as $ because no source named the currency. | All amount columns; Genie answers |
+| 2026-12-17 | What does "sales" mean? | **GMV**. Olist is a third-party marketplace: item `price` is the seller's listing price, so GMV is the marketplace's sales figure. Revenue is also seller prices (delivered orders only), not Olist's commission income, which this dataset does not hold. Found when Genie answered "total sales" with revenue and did not say the term was ambiguous. | Sales 13,494,400.74; Revenue definition note; Genie instructions |
