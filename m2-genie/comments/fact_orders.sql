@@ -10,7 +10,7 @@ ALTER TABLE fde_lab.gold.fact_orders ALTER COLUMN customer_id COMMENT 'Per-order
 
 ALTER TABLE fde_lab.gold.fact_orders ALTER COLUMN customer_unique_id COMMENT 'The person who placed the order. Joins to dim_customer.customer_unique_id. Customer: A person, identified by customer_unique_id. Count distinct customer_unique_id. Never count customer_id, which is one per order. Repeat customer: A customer with more than one order. Active customer: A customer with at least one order not canceled or unavailable in the 12 months up to the as-of date: order_purchase_date from 2017-10-18 to 2018-10-17 inclusive (is_canceled_or_unavailable = false).';
 
-ALTER TABLE fde_lab.gold.fact_orders ALTER COLUMN order_status COMMENT 'Current lifecycle status of the order. For delivered or canceled orders use is_delivered or is_canceled_or_unavailable, not this column.';
+ALTER TABLE fde_lab.gold.fact_orders ALTER COLUMN order_status COMMENT 'Last lifecycle status recorded for the order in the snapshot. For delivered or canceled orders use is_delivered or is_canceled_or_unavailable, not this column. A status other than delivered, canceled or unavailable does not mean the order is still in progress; most such orders are months old.';
 
 ALTER TABLE fde_lab.gold.fact_orders ALTER COLUMN order_purchase_timestamp COMMENT 'When the customer placed the order. For date filters and time windows use order_purchase_date. Measure last N days or months from the as-of date 2018-10-17, never current_date().';
 
