@@ -12,7 +12,7 @@
 # MAGIC - Source: every `.md` file in `/Volumes/fde_lab/docs/raw/`
 # MAGIC - Split: STTMs (front matter has a `table` key) split on `# ` headings; other docs (`gold_model`, `data_profile`) on `# ` and `## `. `#` lines inside code fences are ignored. Front matter is stripped; its `version` is logged only.
 # MAGIC - Size limit: a section over 1,500 characters is cut at line breaks (never mid-row) into pieces of at most 1,500 characters, ids `fact_orders::02::1`, `::2`, ... Every piece starts with the `<source_doc> — <section>` line; inside a markdown table it also repeats the table's header and `---` rows. A section that fits keeps the id `fact_orders::03`.
-# MAGIC - Columns: `chunk_id` (primary key, e.g. `fact_orders::03`), `source_doc`, `section`, `content`. There is deliberately no doc-type column.
+# MAGIC - Columns: `chunk_id` (primary key, e.g. `fact_orders::03`), `source_doc`, `section`, `doc_category` (`sttm`, `model` or `profile`; added for 4.3 filtered search), `content`. Values are listed in this order everywhere: Spark matches row values to the schema by position.
 # MAGIC - `content` starts with `<source_doc> — <section>` so a chunk such as "Mapping" still names its table.
 # MAGIC
 # MAGIC All data quality checks run **before** the write, so a failed load leaves the existing table unchanged.
@@ -40,6 +40,8 @@ TARGET_TABLE = "fde_lab.docs.doc_chunks"
 WHITESPACE_AT_EDGES = r"^\s+|\s+$"
 STTM_HEADING_LEVELS = 1  # STTMs: "# Purpose", "# Mapping", ...
 MAX_CHUNK_CHARS = 1500
+DOC_CATEGORIES = {"gold_model": "model", "data_profile": "profile"}  # every STTM is "sttm"
+EXPECTED_CHUNKS_PER_CATEGORY = {"sttm": 57, "model": 15, "profile": 13}
 TABLE_SEPARATOR = re.compile(r"^\|[\s:|-]+\|$")
 OTHER_HEADING_LEVELS = 2  # gold_model, data_profile: "## ..." (plus "# ..." so no section is swallowed)
 
@@ -48,6 +50,7 @@ SCHEMA = StructType(
         StructField("chunk_id", StringType(), nullable=False),
         StructField("source_doc", StringType(), nullable=False),
         StructField("section", StringType(), nullable=False),
+        StructField("doc_category", StringType(), nullable=False),
         StructField("content", StringType(), nullable=False),
     ]
 )
@@ -146,7 +149,11 @@ def cut_section(prefix: str, text: str):
 def build_chunks(source_doc: str, text: str):
     """Return (version, chunk rows, sections cut) for one doc. Sections with no body are dropped."""
     meta, body = split_front_matter(text.replace("\r\n", "\n").replace("\r", "\n"))
-    max_level = STTM_HEADING_LEVELS if "table" in meta else OTHER_HEADING_LEVELS
+    is_sttm = "table" in meta
+    max_level = STTM_HEADING_LEVELS if is_sttm else OTHER_HEADING_LEVELS
+    doc_category = "sttm" if is_sttm else DOC_CATEGORIES.get(source_doc)
+    if doc_category is None:
+        raise ValueError(f"{source_doc}: no doc_category rule for this document")
     rows, sections_cut, section_number = [], 0, 0
     for section, section_text in split_sections(body, max_level):
         section_text = section_text.strip()
@@ -156,11 +163,11 @@ def build_chunks(source_doc: str, text: str):
         base_id = f"{source_doc}::{section_number:02d}"
         contents = cut_section(f"{source_doc} — {section}", section_text)
         if len(contents) == 1:
-            rows.append((base_id, source_doc, section, contents[0]))
+            rows.append((base_id, source_doc, section, doc_category, contents[0]))
         else:
             sections_cut += 1
             rows.extend(
-                (f"{base_id}::{piece}", source_doc, section, content)
+                (f"{base_id}::{piece}", source_doc, section, doc_category, content)
                 for piece, content in enumerate(contents, start=1)
             )
     return meta.get("version"), rows, sections_cut
@@ -241,6 +248,14 @@ with step("data quality checks"):
                 for c in string_columns
             ],
             count_if(F.length("content") > MAX_CHUNK_CHARS).alias("chunks_over_limit"),
+            count_if(~F.col("doc_category").isin(*EXPECTED_CHUNKS_PER_CATEGORY)).alias("unknown_doc_category"),
+            count_if(~F.col("content").startswith(F.concat(F.col("source_doc"), F.lit(" — ")))).alias(
+                "content_without_prefix"
+            ),
+            *[
+                count_if(F.col("doc_category") == category).alias(f"chunks_{category}")
+                for category in EXPECTED_CHUNKS_PER_CATEGORY
+            ],
             F.max(F.length("content")).alias("longest_chunk_length"),
         )
         .first()
@@ -262,6 +277,9 @@ with step("data quality checks"):
         **{f"null_{c}": 0 for c in string_columns},  # chunk_id and the rest are not null
         "empty_content": 0,
         "chunks_over_limit": 0,  # longest chunk <= MAX_CHUNK_CHARS
+        "unknown_doc_category": 0,  # doc_category is sttm, model or profile
+        "content_without_prefix": 0,  # content starts with "<source_doc> — "; catches columns swapped by position
+        **{f"chunks_{category}": count for category, count in EXPECTED_CHUNKS_PER_CATEGORY.items()},
         **{f"untrimmed_{c}": 0 for c in string_columns},  # content = trim(content), and so on
     }
 
@@ -290,6 +308,7 @@ with step("write target table"):
             chunk_id STRING NOT NULL,
             source_doc STRING NOT NULL,
             section STRING NOT NULL,
+            doc_category STRING NOT NULL,
             content STRING NOT NULL,
             CONSTRAINT doc_chunks_pk PRIMARY KEY (chunk_id)
         ) TBLPROPERTIES (delta.enableChangeDataFeed = true)
@@ -302,7 +321,9 @@ with step("write target table"):
     spark.sql(
         f"""
         MERGE INTO {TARGET_TABLE} t USING new_chunks s ON t.chunk_id = s.chunk_id
-        WHEN MATCHED AND (t.content <> s.content OR t.section <> s.section) THEN UPDATE SET *
+        WHEN MATCHED AND (
+            t.content <> s.content OR t.section <> s.section OR NOT (t.doc_category <=> s.doc_category)
+        ) THEN UPDATE SET *
         WHEN NOT MATCHED THEN INSERT *
         WHEN NOT MATCHED BY SOURCE THEN DELETE
         """
