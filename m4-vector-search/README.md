@@ -11,6 +11,7 @@ Platform: Databricks Free Edition, where Vector Search is called **AI Search** (
 | Endpoint | `fde-vs` (Standard; Free Edition allows one) |
 | Index | `fde_lab.docs.doc_chunks_index` (Delta Sync, Hybrid, Triggered); rebuilt on 2026-12-20 for 4.3 |
 | Saved embeddings | `fde_lab.docs.doc_chunks_index_writeback_table` |
+| Direct Vector Access index (4.4) | `fde_lab.docs.doc_chunks_direct` (same endpoint, loaded from the saved embeddings) |
 
 ## 4.1 End-to-end index build
 
@@ -143,8 +144,59 @@ After the rebuild the unfiltered search returned the same three chunks with the 
 - **Decide the metadata columns before creating the index.** Adding one later cost a data fix, a failed sync that emptied the live index for 42 minutes, and a rebuild. In a customer project, a source schema change should go out together with the index rebuild, and sync status needs monitoring: the failure was only visible on the pipeline page.
 - **A data quality check must look at the values, not only at their shape.** The swapped load passed every existing check (unique keys, no nulls, trimmed text, length limit).
 
+## 4.4 Index type comparison
+
+**Goal:** build one Delta Sync index and one Direct Vector Access index over the same data, and document the trade-offs.
+
+**Result: pass** (2026-12-20). Direct Vector Access was expected to be unsupported on Free Edition, but the index was created without an error.
+
+### Setup: [`direct_access_index.py`](direct_access_index.py)
+
+- **Same data, same vectors.** `fde_lab.docs.doc_chunks_direct` holds the same 85 chunks, loaded with the vectors the Delta Sync index saved in its writeback table (cast from `array<double>` to `array<float>`). Any difference in results therefore comes from the query, not from the documents.
+- **Created with one SDK call** (`create_direct_access_index`): primary key, dimension 1,024, vector column and a schema. Its status was `ONLINE_DIRECT_ACCESS` with 0 rows. Unity Catalog lists it as a `FOREIGN` table, like the Delta Sync index, but no Delta table or pipeline sits behind it. Its Overview page in Catalog Explorer is empty: there is no Data Ingest section, which on the Delta Sync index shows the pipeline, the writeback table, the update status and **Sync now**.
+- **Loaded with `upsert()`** in 4 batches of up to 25 rows: 85 rows in 1.0 second.
+
+### Results
+
+**Update speed** (same probe row as 4.2):
+
+| | Delta Sync (4.2) | Direct Vector Access |
+|---|---|---|
+| Load all 85 rows | about 1.6 minutes (first sync) | 1.0 second (`upsert`) |
+| New row searchable | 43 seconds after `sync()` | 0.8 seconds after `upsert()` |
+| Deleted row gone | 44 seconds after `sync()` | 0.5 seconds after `delete()` |
+
+**Retrieval**, "How is on-time delivery defined?", top 3:
+
+| Index and query | Results (score) |
+|---|---|
+| Delta Sync, `query_text` (Databricks embeds the question) | `gold_model::03::2` (0.551), `fact_orders::04::1` (0.533), `gold_model::03::1` (0.508) |
+| Direct Vector Access, `query_vector` from calling the embedding endpoint | `gold_model::03::3` (0.576), `gold_model::03::2` (0.547), `gold_model::03::1` (0.538) |
+| Delta Sync, the same `query_vector` | identical to Direct Vector Access |
+| Delta Sync, `query_vector` of the question with a Qwen3 instruction prefix | `gold_model::03::2` (0.577), `gold_model::03::3` (0.575), `fact_orders::04::1` (0.566) |
+
+`gold_model::03::3`, ranked first by the self-embedded question, does not mention on-time delivery.
+
+### Trade-offs
+
+| | Delta Sync, managed embeddings | Direct Vector Access |
+|---|---|---|
+| Setup | UI form: pick the table, key, text column and model | SDK call with schema and dimension, then load the rows in code |
+| Source of truth | A Delta table with Change Data Feed; Unity Catalog lineage and history | The index itself; nothing to query, audit or rebuild from |
+| Updates | `sync()` runs a pipeline: about 45 seconds per sync, whatever the size of the change | `upsert()` and `delete()` per row, searchable in under a second |
+| Schema change | Broke the sync and needed a rebuild (4.3) | Set at creation; not tested |
+| Embeddings | Databricks embeds documents and questions in the same way | You embed both, and must keep them consistent |
+| Query | `query_text` | `query_vector` only: one more embedding call per question |
+| Control | When to sync | Exactly which rows are in the index, row by row |
+
+### Observations
+
+- **Index type does not change ranking; the query vector does.** With the same query vector, both indexes returned the same chunks with the same scores.
+- **Calling the same model yourself does not give the same query vector.** The self-embedded question scored every chunk differently from `query_text` and put an unrelated chunk first. Adding a Qwen3 query instruction brought the right chunks back, but the order and scores still did not match `query_text`: Databricks prepares the question in a way that is not visible, and it could not be reproduced here. With Direct Vector Access, embed documents and questions in one place with the same model, version and instructions, and test against known answers. "Same model" does not guarantee "same vectors".
+- **Direct Vector Access is for when updates must be immediate or the vectors come from outside Databricks.** For example: a support assistant that must stop citing a withdrawn policy within seconds, or embeddings produced by the customer's own model. The cost is a second copy of the data to keep in step: if `doc_chunks` changes, this index does not know until code pushes the change.
+- **Delta Sync is the default for documents that already live in Delta tables.** The table stays the source of truth, a rebuild is one click, and the platform keeps document and question embeddings consistent. Its freshness is set by how often it syncs.
+
 ## Not yet done
 
-- 4.4 index type comparison (Free Edition does not support Direct Vector Access; compare with an index built from the saved embeddings)
 - 4.5 `top_k` 3 vs 15
 - `query_index.py` still uses the old `databricks-vectorsearch` import and needs the Databricks notebook header (`# Databricks notebook source`, `# MAGIC %pip`) before it can be imported as a notebook

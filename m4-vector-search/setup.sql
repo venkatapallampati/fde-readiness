@@ -133,3 +133,29 @@ SELECT doc_category, count(*) AS chunks
 FROM fde_lab.docs.doc_chunks_index_writeback_table
 GROUP BY doc_category
 ORDER BY doc_category;                                         -- model 15, profile 13, sttm 57
+
+-- =============================================================================
+-- 4.4 Index type comparison
+-- =============================================================================
+
+-- A. Direct Vector Access index, created from a notebook (2026-12-20 18:12:47).
+--    Free Edition accepted it, although Direct Vector Access was expected to be
+--    unsupported there:
+--      VectorSearchClient().create_direct_access_index(
+--          endpoint_name="fde-vs", index_name="fde_lab.docs.doc_chunks_direct",
+--          primary_key="chunk_id", embedding_dimension=1024,
+--          embedding_vector_column="embedding",
+--          schema={"chunk_id": "string", "doc_category": "string",
+--                  "content": "string", "embedding": "array<float>"})
+--    It appears in Unity Catalog as a FOREIGN table, like the Delta Sync index:
+SELECT table_name, table_type, created
+FROM fde_lab.information_schema.tables
+WHERE table_schema = 'docs'
+ORDER BY created;              -- doc_chunks_index and doc_chunks_direct are FOREIGN
+
+--    Rows are pushed from a notebook with upsert(), not synced from a table.
+--    The vectors come from the Delta Sync index's writeback table, cast from
+--    array<double> to the index's array<float>:
+SELECT chunk_id, doc_category, content,
+       CAST(__db_content_vector AS ARRAY<FLOAT>) AS embedding
+FROM fde_lab.docs.doc_chunks_index_writeback_table;  -- 85 rows to upsert
