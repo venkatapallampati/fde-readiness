@@ -100,3 +100,36 @@ ORDER BY doc_category;                     -- model 15 / 1, profile 13 / 1, sttm
 
 SELECT count_if(NOT startswith(content, concat(source_doc, ' — '))) AS content_without_prefix
 FROM fde_lab.docs.doc_chunks;                                   -- 0
+
+-- 3. After rerunning the fixed notebook (MERGE updated 85 again): the text must
+--    be identical to what the index embedded before the swap. Run before idx.sync().
+SELECT s.source_doc, s.doc_category, count(*) AS chunks,
+       count_if(s.content = w.content) AS text_matches_index
+FROM fde_lab.docs.doc_chunks s
+LEFT JOIN fde_lab.docs.doc_chunks_index_writeback_table w ON s.chunk_id = w.chunk_id
+GROUP BY 1, 2
+ORDER BY 1;                                       -- chunks = text_matches_index for all 9 docs
+
+-- 4. idx.sync() after the new column failed: the index pipeline deleted all 85
+--    rows, then retried every 1.5 to 2 minutes with
+--    DELTA_METADATA_MISMATCH (schema mismatch writing __online_index_view).
+--    A Delta Sync index keeps the columns it was created with, so the index
+--    has to be rebuilt. Writeback rows during the failure (expected 0):
+SELECT count(*) AS rows FROM fde_lab.docs.doc_chunks_index_writeback_table;
+
+-- 5. Rebuild.
+--    UI: pipeline page -> stop the running update.
+--    UI: index page -> menu -> Delete (fde_lab.docs.doc_chunks_index).
+--    If the writeback table is left behind (0 rows, old 4-column layout), drop it
+--    so the new index can create its own:
+SHOW TABLES IN fde_lab.docs LIKE '*writeback*';
+DROP TABLE IF EXISTS fde_lab.docs.doc_chunks_index_writeback_table;
+--    UI: recreate the index with the settings in 4.1 step 5; columns to index
+--    blank (all) now includes doc_category.
+
+-- Checks after the rebuild
+DESCRIBE TABLE fde_lab.docs.doc_chunks_index_writeback_table;  -- includes doc_category
+SELECT doc_category, count(*) AS chunks
+FROM fde_lab.docs.doc_chunks_index_writeback_table
+GROUP BY doc_category
+ORDER BY doc_category;                                         -- model 15, profile 13, sttm 57
