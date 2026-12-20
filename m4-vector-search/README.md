@@ -4,6 +4,16 @@ Semantic search over this project's own documentation: the gold model, the data 
 
 Platform: Databricks Free Edition, where Vector Search is called **AI Search** (Compute → AI Search). Times below are UTC, read from the Delta table history. Every statement run by hand, and every UI setting, is in [`setup.sql`](setup.sql).
 
+## Summary
+
+| Assignment | Result | Main finding |
+|---|---|---|
+| 4.1 End-to-end index build | Pass | Right chunk in the top 3 for 5 of 5 questions, first for 4. Scores sit too close together for a cut-off |
+| 4.2 Freshness test | Pass | Triggered mode: nothing changes until `sync()`, then about 45 seconds, for inserts and deletes alike |
+| 4.3 Filtered search | Pass | Filters remove chunks without re-scoring them. Adding the column broke the live index and needed a rebuild |
+| 4.4 Index type comparison | Pass | Direct Vector Access updates in under a second, but a self-embedded question ranks differently |
+| 4.5 Query tuning | Pass | `top_k=8` for Module 3: 3 misses part of a spread-out answer, 15 adds only noise |
+
 | Object | Name |
 |---|---|
 | Source documents | `/Volumes/fde_lab/docs/raw/` (the 9 `.md` files from `docs/`, without `_template.md`) |
@@ -196,7 +206,76 @@ After the rebuild the unfiltered search returned the same three chunks with the 
 - **Direct Vector Access is for when updates must be immediate or the vectors come from outside Databricks.** For example: a support assistant that must stop citing a withdrawn policy within seconds, or embeddings produced by the customer's own model. The cost is a second copy of the data to keep in step: if `doc_chunks` changes, this index does not know until code pushes the change.
 - **Delta Sync is the default for documents that already live in Delta tables.** The table stays the source of truth, a rebuild is one click, and the platform keeps document and question embeddings consistent. Its freshness is set by how often it syncs.
 
+## 4.5 Query tuning
+
+**Goal:** compare results for the same query at `top_k=3` and `top_k=15`, and decide how to choose `top_k` for a real RAG use case.
+
+**Result: pass** (2026-12-20). Recommendation for Module 3: `top_k=8`.
+
+### Method: [`top_k_tuning.py`](top_k_tuning.py)
+
+Two questions against the Delta Sync index, chosen to need different depths:
+
+- "How is on-time delivery defined?": the answer is spread over the definition, the business rule, the mapping formula and the expected counts.
+- "What is the grain of fact_order_items?": one chunk answers it.
+
+Each run used `top_k=15`, then `top_k=8`. The 8 results were exactly the first 8 of the 15, with the same scores, so the first 3 are what `top_k=3` returns. Every returned chunk was read and marked: answers the question, supports it, or noise.
+
+### Results
+
+**How is on-time delivery defined?**
+
+| Rank | Score | Chunk | Verdict |
+|---|---|---|---|
+| 1 | 0.551 | `gold_model::03::2` | Answers: on-time delivery rate, and the 91.9% wrong answer |
+| 2 | 0.533 | `fact_orders::04::1` | Answers: compare dates, not timestamps |
+| 3 | 0.508 | `gold_model::03::1` | Answers: the definition |
+| 4 | 0.497 | `gold_model::03::3` | Supports: delivery delay days "match On-time delivery" |
+| 5 | 0.494 | `gold_model::08::2` | Supports: `is_on_time` is "per On-time delivery" |
+| 6 | 0.463 | `data_profile::04` | Supports: the estimate is stored at midnight, the reason dates are compared |
+| 7 | 0.463 | `fact_orders::02::4` | Answers: the `is_on_time` formula |
+| 8 | 0.453 | `fact_orders::05::1` | Answers: 89,936 on time, 6,534 late |
+| 9 to 15 | 0.450 to 0.434 | items, freight, decisions | Noise: nothing about on-time delivery |
+
+**What is the grain of fact_order_items?**
+
+| Rank | Score | Chunk | Verdict |
+|---|---|---|---|
+| 1 | 0.641 | `gold_model::09` | Answers: "One row per item line" |
+| 2 | 0.603 | `fact_order_items::02::3` | Noise: a mapping piece with nothing on grain |
+| 3 | 0.598 | `fact_order_items::06` | Noise: "Open Questions — None", 40 characters |
+| 4 | 0.590 | `gold_model::08::1` | Misleading: the grain of `fact_orders` ("One row per order") |
+| 5 | 0.576 | `fact_order_items::02::1` | Supports: `order_id`, `order_item_id` form the key |
+| 6 | 0.574 | `fact_order_items::01` | Supports: "one record for each item line" |
+| 7 | 0.573 | `fact_order_items::05` | Supports: `order_id` plus `order_item_id` unique, 112,650 rows |
+| 8 | 0.560 | `fact_order_items::04` | Noise |
+| 9 to 15 | 0.551 to 0.533 | 4 `fact_orders` chunks, an item mapping piece, sources, table list | 2 support (sources at 11, table list at 15), the rest noise or the wrong table |
+
+**What each `top_k` gives:**
+
+| | top 3 | top 8 | top 15 |
+|---|---|---|---|
+| On-time: answering chunks found (of 5) | 3 | 5 | 5 |
+| Grain: answering or supporting chunks | 1 | 4 | 6 |
+| Characters sent to the LLM, on-time | 4,388 (about 1,100 tokens) | 10,338 (about 2,600) | 19,279 (about 4,800) |
+| Characters sent to the LLM, grain | 1,617 (about 400 tokens) | 7,415 (about 1,900) | 13,785 (about 3,400) |
+
+### Observations
+
+- **`top_k` only cuts the list; it does not change the ranking.** One large retrieval shows what every smaller `top_k` would return, so `top_k` can be chosen from a single run per question.
+- **3 is too few for answers spread over several documents.** For on-time delivery it missed the formula (rank 7) and the expected counts (rank 8).
+- **Beyond 8, almost everything is noise.** Nothing past rank 8 mentions on-time delivery; for the grain question ranks 9 to 15 add two more confirmations and five unrelated or wrong-table chunks. 15 doubles the prompt for no new answers.
+- **Scores do not show where to stop.** Useful rank 8 scored 0.453, useless rank 9 scored 0.450. The grain results all sit between 0.53 and 0.64.
+- **Nearly empty chunks rank too high.** "Open Questions — None" came third for the grain question: with almost no text, its title is what matched. Eight chunks are like this, every "Open Questions" section that says only "None" (`gold_model::11` and `::06` of all 7 STTMs); dropping empty sections when chunking would remove them.
+- **Wrong-table chunks are the dangerous noise.** `fact_orders` "One row per order" at rank 4 reads like an answer. The larger `top_k` is, the more the prompt must require answers from chunks about the table in the question, with chunk IDs cited.
+
+### Choosing `top_k` for Module 3
+
+- **Start at 8.** It found every answering chunk for both questions for 2,000 to 2,600 tokens.
+- **Narrow before cutting.** With the 4.3 filter `doc_category = 'sttm'`, all three top on-time results answered the question. A filter by audience lets a smaller `top_k` work.
+- **Fix the chunks first:** drop empty sections, so answering chunks move up.
+- **Confirm with the Module 3 evaluation questions,** measuring how many answering chunks each `top_k` finds and whether the generated answers are right. Two questions are enough to pick a starting value, not to fix it.
+
 ## Not yet done
 
-- 4.5 `top_k` 3 vs 15
 - `query_index.py` still uses the old `databricks-vectorsearch` import and needs the Databricks notebook header (`# Databricks notebook source`, `# MAGIC %pip`) before it can be imported as a notebook
