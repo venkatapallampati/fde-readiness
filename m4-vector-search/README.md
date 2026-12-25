@@ -38,7 +38,7 @@ Platform: Databricks Free Edition, where Vector Search is called **AI Search** (
 - **Written with MERGE, not overwrite.** With Change Data Feed on, an overwrite records every row as deleted and re-inserted, so the next sync would re-embed all of them. The first run inserted 85 rows; a second run with unchanged docs changed none (inserted 0, updated 0, deleted 0).
 - **Data quality checks before the write:** unique, non-null `chunk_id`; no empty or untrimmed text; no chunk over 1,500 characters.
 
-Output: 85 chunks from 9 docs. The longest is 1,489 characters, and 11 sections were cut into pieces.
+Output: 85 chunks from 9 docs. The longest is 1,489 characters, and 11 sections were cut into pieces. (Module 3 later dropped the 8 empty "Open Questions" chunks, leaving 77; the results below use the original 85.)
 
 ### Index settings
 

@@ -12,6 +12,7 @@
 # MAGIC - Source: every `.md` file in `/Volumes/fde_lab/docs/raw/`
 # MAGIC - Split: STTMs (front matter has a `table` key) split on `# ` headings; other docs (`gold_model`, `data_profile`) on `# ` and `## `. `#` lines inside code fences are ignored. Front matter is stripped; its `version` is logged only.
 # MAGIC - Size limit: a section over 1,500 characters is cut at line breaks (never mid-row) into pieces of at most 1,500 characters, ids `fact_orders::02::1`, `::2`, ... Every piece starts with the `<source_doc> — <section>` line; inside a markdown table it also repeats the table's header and `---` rows. A section that fits keeps the id `fact_orders::03`.
+# MAGIC - Placeholder sections: a section whose whole body is "None" (the empty "Open Questions") is dropped; its number is still counted, so no other id changes (M3 follow-up from 4.5).
 # MAGIC - Columns: `chunk_id` (primary key, e.g. `fact_orders::03`), `source_doc`, `section`, `doc_category` (`sttm`, `model` or `profile`; added for 4.3 filtered search), `content`. Values are listed in this order everywhere: Spark matches row values to the schema by position.
 # MAGIC - `content` starts with `<source_doc> — <section>` so a chunk such as "Mapping" still names its table.
 # MAGIC
@@ -41,8 +42,10 @@ WHITESPACE_AT_EDGES = r"^\s+|\s+$"
 STTM_HEADING_LEVELS = 1  # STTMs: "# Purpose", "# Mapping", ...
 MAX_CHUNK_CHARS = 1500
 DOC_CATEGORIES = {"gold_model": "model", "data_profile": "profile"}  # every STTM is "sttm"
-EXPECTED_CHUNKS_PER_CATEGORY = {"sttm": 57, "model": 15, "profile": 13}
+EXPECTED_CHUNKS_PER_CATEGORY = {"sttm": 50, "model": 14, "profile": 13}  # after dropping 8 "None" sections
 TABLE_SEPARATOR = re.compile(r"^\|[\s:|-]+\|$")
+PLACEHOLDER_SECTION = re.compile(r"^(?:[-*]\s*)?none\.?$", re.IGNORECASE)  # a section whose whole body is "None"
+PLACEHOLDER_CONTENT = r"(?is)^[^\n]*\n\s*(?:[-*]\s*)?none\.?\s*$"  # the same, on a chunk's content after its prefix line
 OTHER_HEADING_LEVELS = 2  # gold_model, data_profile: "## ..." (plus "# ..." so no section is swallowed)
 
 SCHEMA = StructType(
@@ -159,7 +162,9 @@ def build_chunks(source_doc: str, text: str):
         section_text = section_text.strip()
         if not section_text:
             continue
-        section_number += 1
+        section_number += 1  # counted before the placeholder skip, so later chunk ids never shift
+        if PLACEHOLDER_SECTION.match(section_text):
+            continue  # "None." alone: only the title is left to match, and it ranked above real answers (4.5)
         base_id = f"{source_doc}::{section_number:02d}"
         contents = cut_section(f"{source_doc} — {section}", section_text)
         if len(contents) == 1:
@@ -252,6 +257,7 @@ with step("data quality checks"):
             count_if(~F.col("content").startswith(F.concat(F.col("source_doc"), F.lit(" — ")))).alias(
                 "content_without_prefix"
             ),
+            count_if(F.col("content").rlike(PLACEHOLDER_CONTENT)).alias("placeholder_chunks"),
             *[
                 count_if(F.col("doc_category") == category).alias(f"chunks_{category}")
                 for category in EXPECTED_CHUNKS_PER_CATEGORY
@@ -279,6 +285,7 @@ with step("data quality checks"):
         "chunks_over_limit": 0,  # longest chunk <= MAX_CHUNK_CHARS
         "unknown_doc_category": 0,  # doc_category is sttm, model or profile
         "content_without_prefix": 0,  # content starts with "<source_doc> — "; catches columns swapped by position
+        "placeholder_chunks": 0,  # no chunk whose body is only "None"
         **{f"chunks_{category}": count for category, count in EXPECTED_CHUNKS_PER_CATEGORY.items()},
         **{f"untrimmed_{c}": 0 for c in string_columns},  # content = trim(content), and so on
     }

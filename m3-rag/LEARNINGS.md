@@ -1,0 +1,11 @@
+# Learnings
+
+| Date | Learning | Action |
+|---|---|---|
+| 2026-12-24 | A RAG pipeline uses two models with different jobs: an embedding model (Qwen3) finds the chunks, a chat model (Llama 3.3) writes the answer. The embedding model is fixed when the index is created; the chat model is one line in the notebook. | Choose the embedding model carefully, since changing it means rebuilding the index. Treat the chat model as easy to swap. |
+| 2026-12-24 | A citation can be real and still wrong (3.1). Two citations point to retrieved chunks on a similar topic that do not state the fact. My automatic counts were 5 of 5. | Never report "cited" as "correct". Read the cited text, or add a step that checks whether the chunk supports the sentence (3.4). |
+| 2026-12-24 | Fixing one prompt problem caused another (3.1). Stricter citation rules completed a shortened list but made the model refuse a question it had answered before. | Rerun every test question after each prompt change, change one rule at a time, and include a question that must be refused. |
+| 2026-12-25 | Chunk overlap matters most when cuts ignore the structure (3.2). At 800 characters without overlap, full facts were retrieved for 2 of 5 questions; repeating 160 characters raised it to 5 of 5. Splitting on headings also got 5 of 5, with fewer chunks and no overlap. | Split on headings when the documents have them. Otherwise use fixed sizes with overlap, never without. |
+| 2026-12-25 | `top_k` is not a fair way to compare chunk sizes (3.2). At top 8, 3,200-character chunks found everything, with three times the text. With equal text they missed a fact in 2 of 5 questions. | Compare chunking strategies on the same number of characters or tokens sent to the model. |
+| 2026-12-25 | A metadata filter chooses the source, it does not shorten the context (3.3). Search refills `top_k` with the next matching chunks. A wrong filter gives no error: it returned 8 chunks and none held the answer. | Filter when the user states which source they want. Retry without the filter before saying "not answered". |
+| 2026-12-25 | Temperature 0 does not guarantee the same answer (3.3). The same question, chunks and prompt gave a wrong citation in one run and none in the next. | Run each test question several times before saying a change helped or a problem is gone. |
