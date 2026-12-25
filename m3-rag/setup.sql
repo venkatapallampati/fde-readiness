@@ -85,3 +85,18 @@ WHERE content LIKE '%<email address of seller>%';
 -- Import m3-rag/rag_pipeline.py and m3-rag/filtered_retrieval.py into the same folder, then run filtered_retrieval.
 -- Expected: 14 answers; only the fact_reviews question with doc_category 'profile' is refused.
 -- Run on 2026-12-25: as expected. Results are in README.md.
+
+-- ===================================================================================================
+-- 3.4 Groundedness check
+-- ===================================================================================================
+-- Put m3-rag/groundedness_check.py in the same folder as rag_pipeline, then run it (no new tables or indexes).
+-- It makes 10 support checks on labelled statements, 39 answers (13 questions x 3 runs), then one support check
+-- per distinct cited statement.
+-- Expected: unanswerable questions refused in all 24 runs after the check; answerable ones answered in all 15.
+-- Run on 2026-12-25: as expected (24 of 24 and 15 of 15); labelled statements 10 of 10; 33 distinct statements checked.
+
+-- Finds the reason the support check wrongly accepted: "or amounts will be multiplied" is about orders, not geolocation.
+SELECT chunk_id, content
+FROM fde_lab.docs.doc_chunks
+WHERE chunk_id = 'data_profile::03::2';
+-- Result: the phrase is in the items/payments/reviews rule; the geolocation rule gives no reason.

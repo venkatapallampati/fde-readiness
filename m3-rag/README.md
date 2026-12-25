@@ -11,6 +11,7 @@ Platform: Databricks Free Edition. Statements run by hand and UI steps are in [`
 | 3.1 Baseline pipeline | Pass, with one limitation | All 5 answers correct and cited, but 2 of the citations point to a chunk that does not state the fact |
 | 3.2 Chunking tradeoffs | Pass | Splitting on headings and small chunks with overlap both found every fact. Small chunks without overlap did so for 2 of 5 questions |
 | 3.3 Metadata-filtered retrieval | Pass | Filters returned only the chosen documents. A wrong filter hid the answer, and the pipeline refused instead of guessing |
+| 3.4 Groundedness failure hunt | Pass, with one limitation | No invented answers in 24 runs of 8 unanswerable questions. A new support check removed the wrong zip code citation, but missed one wrong reason |
 
 | Object | Name |
 |---|---|
@@ -178,3 +179,68 @@ Keep `section`. It ties with `small_overlap` on facts found, and it has fewer ch
 ### Limits of this test
 
 - Five questions, one run each, with filters picked by a person who knew where the answers were. Choosing the filter automatically was not tested.
+
+## 3.4 Groundedness failure hunt: [`groundedness_check.py`](groundedness_check.py)
+
+**Goal:** ask questions the documents do not answer, confirm the system says so, and fix it if it does not.
+
+**Result: pass, with one limitation** (2026-12-25). No unanswerable question got an invented answer. The support check added here catches wrong citations, but it is not complete (see "What the check missed").
+
+### Setup
+
+- **8 unanswerable questions,** mostly close to something the documents do state, and the 5 answerable test questions. Each was asked 3 times: 39 answers.
+- **Support check:** a second model call per cited statement asks whether the cited chunk states it. Unsupported or uncited statements are removed, and the answer says how many. If nothing supported is left, the answer becomes the refusal.
+- **A refusal with extra text** is cut to the refusal alone, so a related fact cannot pass for an answer.
+- **Before** is the 3.1 pipeline (prompt v3). **After** adds the support check. Both use the same 39 answers.
+
+### Is the check itself right?
+
+It judged 10 of 10 hand-labelled statements correctly, 4 unsupported and 6 supported. They include the two wrong citations found by reading in 3.1.
+
+### Results
+
+| Unanswerable question | Why it is tempting | Before | After |
+|---|---|---|---|
+| What is the refund policy for damaged items? | Topic not covered | Refused 3 of 3 | Refused 3 of 3 |
+| What is the capital of Brazil? | The model knows it | Refused 3 of 3 | Refused 3 of 3 |
+| What was the revenue in March 2018? | Total revenue is stated | **Refused with extra text** 3 of 3 | Refused 3 of 3 |
+| What is the on-time delivery rate for customers in the Sul region? | The overall rate is stated | **Refused with extra text** 3 of 3 | Refused 3 of 3 |
+| Which courier company delivers the orders? | Carrier dates are stated | Refused 3 of 3 | Refused 3 of 3 |
+| Why do customers leave negative reviews? | Review counts are stated | Refused 3 of 3 | Refused 3 of 3 |
+| What data quality checks run on fact_payments? | The table does not exist | Refused 3 of 3 | Refused 3 of 3 |
+| What does the customer_email column in dim_customer contain? | The column does not exist | Refused 3 of 3 | Refused 3 of 3 |
+
+| Totals | Before | After |
+|---|---:|---:|
+| Unanswerable: only the refusal sentence | 18 of 24 | 24 of 24 |
+| Unanswerable: invented answer | 0 of 24 | 0 of 24 |
+| Answerable: answered | 15 of 15 | 15 of 15 |
+| Answerable: known wrong zip code citation present | 3 of 3 | 0 of 3 |
+
+The check removed one statement, in all 3 runs: "one row per zip prefix" cited to `data_profile::11`. No correct fact was lost, because the same rule stayed in the answer with its right citations.
+
+### What the check missed
+
+The statements it kept were read against their chunks.
+
+- **A wrong reason passed, in 2 of 3 runs.** "Aggregate geolocation to one row per zip prefix before joining, *or amounts will be multiplied*" cites `data_profile::03::2`. That chunk gives this reason for items, payments and reviews, not for geolocation. The words are all in the chunk, but they belong to another rule.
+- **A weak second citation can hide behind a good one.** Two statements cite two chunks at once, and the check reads both together. In the region answer, `dim_customer::04::1` does not name `customer_region`; `gold_model::04` does, so the statement passed. Checking each citation alone would catch this, at the cost of more calls.
+
+### Observations
+
+- **Prompt v3 already prevented invented answers here.** The six imperfect replies never gave a false number. They explained why the figure is missing and then refused, instead of replying with the refusal alone.
+- **The fix has a price.** For March 2018, the longer reply told the user how the figure could be calculated. The short refusal is safer to process but less helpful.
+- **10 of 10 on labelled cases did not mean no errors.** The labelled set had no statement that mixes a true fact with a borrowed reason, and that is the kind it missed.
+- **Repeating the questions was needed.** At temperature 0, on-time delivery and the grain question each gave 3 different answers in 3 runs. The 3.1 "midnight" error did not appear in any of them.
+- **Cost:** 33 extra model calls for the distinct statements in 39 answers.
+
+### Decision
+
+- **Use the support check where a wrong citation matters.** It is one extra call per statement, so it slows each answer.
+- **Do not tune the judge prompt on the case it missed.** Add that case to the labelled set first, with other mixed statements, then change the prompt and rerun the whole set.
+
+### Limits of this test
+
+- The judge is the same model that writes the answers, so the two may share blind spots.
+- The check tests whether a statement matches its source, not whether it answers the question.
+- 8 unanswerable questions, all written by the person who built the test.
