@@ -58,7 +58,7 @@ Provides one current, analysis-ready record for each seller, including the selle
 | `novo hamburgo, rio grande do sul, brasil` | `novo hamburgo` | Split before the first comma. |
 | `sp / sp` | `sao paulo` | Split to `sp ` and trim to `sp`; recognize it as a state code and use the most frequent normalized geolocation city for the zip prefix. |
 | `04482255` | `rio de janeiro` | Detect a digit and use the most frequent normalized geolocation city for the zip prefix. |
-| `vendas@creditparts.com.br` | `maringa` | Detect `@` and use the most frequent normalized geolocation city for the zip prefix. |
+| `<email address of seller>` | `maringa` | Detect `@` and use the most frequent normalized geolocation city for the zip prefix. |
 | `santa barbara d´oeste` | `santa barbara d'oeste` | Replace `´` with `'`. |
 
 # Data Quality Checks
