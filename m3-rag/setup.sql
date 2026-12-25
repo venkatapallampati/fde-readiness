@@ -100,3 +100,21 @@ SELECT chunk_id, content
 FROM fde_lab.docs.doc_chunks
 WHERE chunk_id = 'data_profile::03::2';
 -- Result: the phrase is in the items/payments/reviews rule; the geolocation rule gives no reason.
+
+-- ===================================================================================================
+-- 3.5 Hybrid retrieval
+-- ===================================================================================================
+-- Which chunks hold each exact term (the notebook finds the right chunks the same way).
+SELECT t.term, COUNT(c.chunk_id) AS chunks, array_join(sort_array(collect_list(c.chunk_id)), ', ') AS chunk_ids
+FROM (
+  SELECT explode(array('04482255', '1,249.18', '2,045', '10,423', '8,556', '1,278', '1,106', 'pc_gamer', 'not_defined',
+                       'maringa', 'is_in_trend_window', 'payment_installments_max', '7,777')) AS term
+) t
+LEFT JOIN fde_lab.docs.doc_chunks c ON contains(c.content, t.term)
+GROUP BY t.term
+ORDER BY chunks, t.term;
+-- Expected: 7,777 in 0 chunks (the control); pc_gamer in 2; is_in_trend_window and payment_installments_max in 3; the rest in 1.
+
+-- Put m3-rag/hybrid_retrieval.py in the same folder as rag_pipeline, then run it (no new tables or indexes).
+-- Expected: hybrid finds more exact terms than ANN, and 7,777 is refused by both.
+-- Run on 2026-12-25: term query as expected. Found in top 8, ANN / HYBRID: in a question 3 / 8 of 12, alone 3 / 12 of 12.

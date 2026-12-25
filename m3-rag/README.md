@@ -12,6 +12,7 @@ Platform: Databricks Free Edition. Statements run by hand and UI steps are in [`
 | 3.2 Chunking tradeoffs | Pass | Splitting on headings and small chunks with overlap both found every fact. Small chunks without overlap did so for 2 of 5 questions |
 | 3.3 Metadata-filtered retrieval | Pass | Filters returned only the chosen documents. A wrong filter hid the answer, and the pipeline refused instead of guessing |
 | 3.4 Groundedness failure hunt | Pass, with one limitation | No invented answers in 24 runs of 8 unanswerable questions. A new support check removed the wrong zip code citation, but missed one wrong reason |
+| 3.5 Hybrid retrieval | Pass | For 12 exact codes and names, semantic search found 3. Hybrid found 8 inside a question and all 12 when the term was searched alone |
 
 | Object | Name |
 |---|---|
@@ -244,3 +245,80 @@ The statements it kept were read against their chunks.
 - The judge is the same model that writes the answers, so the two may share blind spots.
 - The check tests whether a statement matches its source, not whether it answers the question.
 - 8 unanswerable questions, all written by the person who built the test.
+
+## 3.5 Hybrid retrieval: [`hybrid_retrieval.py`](hybrid_retrieval.py)
+
+**Goal:** combine keyword and semantic search where semantic search alone underperforms, such as an exact code or ID, and show the improvement.
+
+**Result: pass** (2026-12-25). Five lookups that semantic search refused were answered correctly with hybrid search.
+
+### Setup
+
+- **12 exact terms:** a source value (`04482255`), numbers (`8,556`) and names (`pc_gamer`, `is_in_trend_window`). A chunk is right only if it contains the term, found with a string match on the source table.
+- **Two forms:** the term inside a question, and the term alone.
+- **Only `query_type` changes,** from `ANN` (semantic) to `HYBRID` (semantic plus keyword). The index has been of type Hybrid since Module 4, so nothing was rebuilt.
+- Keyword-only search was left out: Databricks still labels it beta.
+
+### Results: exact terms
+
+Rank of the first right chunk in the top 8:
+
+| Term | In a question: semantic | In a question: hybrid | Alone: semantic | Alone: hybrid |
+|---|---:|---:|---:|---:|
+| `04482255` | 6 | 3 | miss | 1 |
+| `1,249.18` | miss | miss | miss | 1 |
+| `2,045` | miss | miss | miss | 1 |
+| `10,423` | miss | miss | miss | 1 |
+| `8,556` | miss | 4 | miss | 1 |
+| `1,278` | miss | 3 | miss | 1 |
+| `1,106` | miss | 6 | miss | 2 |
+| `pc_gamer` | miss | 1 | 5 | 1 |
+| `not_defined` | miss | 1 | miss | 1 |
+| `maringa` | miss | miss | miss | 1 |
+| `is_in_trend_window` | 1 | 1 | 1 | 1 |
+| `payment_installments_max` | 2 | 1 | 2 | 1 |
+| **Found** | **3 of 12** | **8 of 12** | **3 of 12** | **12 of 12** |
+| **At rank 1** | 1 | 4 | 1 | 11 |
+
+### Results: answers
+
+These are the five lookups that only hybrid search found. Each hybrid answer was read against its chunk and is correct.
+
+| Question | Semantic | Hybrid |
+|---|---|---|
+| What does the number 8,556 refer to? | Refused | Zip prefixes with more than one city spelling |
+| What does the number 1,278 refer to? | Refused | Orders with more than one seller |
+| What does the number 1,106 refer to? | Refused | People with no other orders (correct, but awkwardly worded) |
+| What is pc_gamer? | Refused | A category with no translation, 3 products |
+| What is not_defined? | Refused | A payment type, 3 rows |
+| What does the number 7,777 refer to? (in no document) | Refused | Refused |
+
+### Results: ordinary questions
+
+For the 5 test questions, both searches found the same number of right chunks. Hybrid ranked the first one lower for two: on-time delivery (2 to 4) and customer's region (1 to 2).
+
+### Observations
+
+- **Semantic search cannot tell one number from another.** It missed all six numbers in both forms. An embedding captures meaning, and `8,556` has almost none.
+- **Descriptive names are easier.** `is_in_trend_window` and `payment_installments_max` are made of meaningful words, and semantic search found both at rank 1 or 2.
+- **Search the term alone.** Hybrid found 8 of 12 terms inside a question and all 12 alone. The likely cause is that ordinary words such as "number" and "refer" also match other chunks and push the right one down; this was not tested separately.
+- **A refusal can be a search failure.** "The documents do not answer this question" was false for these five questions. The prompt worked; the right chunk never reached the model.
+- **Hybrid did not cause a false match.** For a number in no document, it returned 8 chunks and the model still refused.
+
+### Decision
+
+- **Semantic search stays the default,** since hybrid gave no gain on ordinary questions and ranked two slightly lower.
+- **Use hybrid when the question contains a code, a number or a column name,** and search with that term alone. Detecting such terms automatically is not built yet.
+
+### Limits of this test
+
+- 12 terms and 77 chunks, one run of each answer.
+- Most terms are in a single chunk. A term found in many chunks, such as `customer_unique_id`, would gain less.
+
+## Module 3 status
+
+All 5 assignments are complete (2026-12-25).
+
+**Recommended pipeline:** heading-based chunks, `top_k=8`, prompt v3, semantic search by default, hybrid search for exact terms, a metadata filter when the user names a source, and the support check where a wrong citation matters.
+
+**Not built yet:** choosing the search type or filter automatically, retrying without the filter after a refusal, and checking each citation separately.
