@@ -77,3 +77,21 @@ SELECT fde_lab.agents.monthly_revenue('2017-11') AS nov_2017;
 
 -- No SQL: agent_core.py creates the MLflow experiment /Shared/fde-readiness-agents the first time it runs.
 -- UI: Experiments > /Shared/fde-readiness-agents > Traces shows each model and tool step.
+
+-- ===================================================================================================
+-- 6.2 Multi-tool agent
+-- ===================================================================================================
+-- Nothing to create: the second tool uses the Module 4 index, and the Unity Catalog function is unchanged.
+-- These queries give the reference figures for the test questions.
+
+SELECT date_format(order_purchase_date, 'yyyy-MM') AS year_month, SUM(price) AS revenue
+FROM fde_lab.gold.fact_order_items
+WHERE is_delivered AND date_format(order_purchase_date, 'yyyy-MM') IN ('2017-01', '2017-10')
+GROUP BY 1
+ORDER BY 1;
+-- Result (2026-12-25): 2017-01 = 111798.36 (the agent's wrong guess), 2017-10 = 648247.65 (the right answer).
+
+SELECT SUM(price) AS gmv_2017_11
+FROM fde_lab.gold.fact_order_items
+WHERE order_status NOT IN ('canceled', 'unavailable') AND date_format(order_purchase_date, 'yyyy-MM') = '2017-11';
+-- Result (2026-12-25): 1003862.14. No tool returns it, so the agent must say that it cannot look it up.
