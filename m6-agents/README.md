@@ -150,3 +150,19 @@ The wording did help in one way: the agent now searches for sellers and exclusio
 - **Small numbers are not checked.** Whole numbers below 1,000 are ignored, and those below 10,000 when written without a comma.
 - **Each answer sent back costs another model call.** In some runs there were pauses of about a minute, probably from rate limits.
 - The fixes were tested on the questions that exposed the problems. 6.3 uses new ones.
+
+## Preparation for 6.5: [`deployment_test.py`](deployment_test.py)
+
+**Question:** can Free Edition serve an agent, and can a served agent reach the model, the index and the revenue function?
+
+**Answer (2026-12-25): yes, with one problem.** The test agent was deployed with `agents.deploy` and answered requests.
+
+| Check | In the notebook, as the owner | In the endpoint, as its own identity |
+|---|---|---|
+| Chat model | ok | ok |
+| Document index | ok | ok |
+| Revenue, November 2017 | 987,648.07 | **NULL, without an error** |
+
+**Cause:** the row filter from 2.3 shows rows only to the identities listed in `fde_lab.security.region_access`. The endpoint runs under its own service identity, which is not in the list, so it sees no rows. The filter works as designed. The danger is the result: the agent would tell users "there is no data" for every month.
+
+**Adding the endpoint to the list is not a good fix.** The endpoint has one identity for all callers, so a user limited to one region would then get figures for all of Brazil through the agent. Databricks also creates a new identity for each model version, so the entry would need updating after every deployment. The fix is decided in 6.5.

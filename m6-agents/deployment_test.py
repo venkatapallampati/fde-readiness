@@ -182,6 +182,24 @@ show(served["output"][0]["content"][0]["text"], "in the endpoint, as its own ide
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ## Section 3b: ask the endpoint again, without deploying
+# MAGIC
+# MAGIC For checking a change made outside the agent, such as 6.5 step 1 in `setup.sql`. In a new session, run the install cell
+# MAGIC and section 1 first, then skip to this cell. The endpoint may be asleep: if the first request times out, run it again.
+
+# COMMAND ----------
+
+from mlflow.deployments import get_deploy_client
+
+ENDPOINT = "agents_" + MODEL_NAME.replace(".", "-")
+checked = get_deploy_client("databricks").predict(
+    endpoint=ENDPOINT, inputs={"input": [{"role": "user", "content": "Run the checks."}]}
+)
+show(checked["output"][0]["content"][0]["text"], "in the endpoint, as its own identity")
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Section 4: clean up
 # MAGIC
 # MAGIC Free Edition limits the number of endpoints. Run this after the results are saved: set `DELETE = True`.
