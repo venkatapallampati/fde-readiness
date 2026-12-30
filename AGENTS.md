@@ -6,7 +6,6 @@ Shared instructions for every coding assistant. Claude Code reads this through `
 
 - `data/olist/` - raw Olist CSVs (gitignored; do not edit)
 - `docs/sttm/` - source-to-target mapping (STTM) documents
-- `docs/policies/` - return and shipping policies (to be added)
 - `.claude/commands/`, `.claude/skills/` - Claude Code slash commands and skills (the originals)
 - `.github/prompts/`, `.github/skills/` - GitHub Copilot copies of the same command and skills
 - `.claude/agents/` - Claude Code sub-agents file, this is the original

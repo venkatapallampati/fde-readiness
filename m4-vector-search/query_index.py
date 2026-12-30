@@ -1,12 +1,19 @@
-# COMMAND ----------
-%pip install databricks-vectorsearch
-dbutils.library.restartPython()
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # query_index
+# MAGIC
+# MAGIC Assignment 4.1: five test questions against the Delta Sync index `fde_lab.docs.doc_chunks_index`, top 3 results each.
 
 # COMMAND ----------
 
-from databricks.vector_search.client import VectorSearchClient
+# MAGIC %pip install databricks-ai-search
+# MAGIC dbutils.library.restartPython()
 
-idx = VectorSearchClient().get_index(endpoint_name="fde-vs", index_name="fde_lab.docs.doc_chunks_index")
+# COMMAND ----------
+
+from databricks.ai_search.client import VectorSearchClient
+
+idx = VectorSearchClient(disable_notice=True).get_index(endpoint_name="fde-vs", index_name="fde_lab.docs.doc_chunks_index")
 questions = [
     "How is on-time delivery defined?",
     "What is the grain of fact_order_items?",
