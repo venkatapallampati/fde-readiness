@@ -12,6 +12,7 @@ import logging
 import os
 from datetime import timedelta
 
+import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
@@ -34,6 +35,15 @@ FROM fde_lab.gold.fact_orders AS o
 JOIN fde_lab.gold.dim_customer AS c ON o.customer_unique_id = c.customer_unique_id
 GROUP BY c.customer_region, date_format(o.order_purchase_date, 'yyyy-MM')
 """
+
+# One fixed colour per region, so a filter never changes a region's colour.
+REGION_COLORS = {
+    "Sudeste": "#257de0",
+    "Sul": "#f47230",
+    "Nordeste": "#00b894",
+    "Centro-Oeste": "#f2a600",
+    "Norte": "#ee7fac",
+}
 
 
 class AppError(Exception):
@@ -71,6 +81,38 @@ def read_sales() -> pd.DataFrame:
     return rows
 
 
+def show_revenue_chart(data: pd.DataFrame):
+    """Monthly revenue per region, only for the months with complete data."""
+    trend = data[data["month"].between("2017-01", "2018-08")]
+    if trend.empty:
+        st.info("The chart covers January 2017 to August 2018. The other months have too few orders for a trend.")
+        return
+    regions = [r for r in REGION_COLORS if r in set(trend["region"])]
+    chart = (
+        alt.Chart(trend.assign(month=pd.to_datetime(trend["month"])))
+        .mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=60))
+        .encode(
+            x=alt.X("month:T", title=None, axis=alt.Axis(format="%b %Y", grid=False, labelOverlap=True)),
+            y=alt.Y("revenue:Q", title="Revenue (R$)", axis=alt.Axis(format="~s", tickCount=5)),
+            color=alt.Color(
+                "region:N",
+                title="Region",
+                scale=alt.Scale(domain=regions, range=[REGION_COLORS[r] for r in regions]),
+                legend=alt.Legend(orient="top") if len(regions) > 1 else None,
+            ),
+            tooltip=[
+                alt.Tooltip("region:N", title="Region"),
+                alt.Tooltip("month:T", title="Month", format="%b %Y"),
+                alt.Tooltip("revenue:Q", title="Revenue (R$)", format=",.2f"),
+                alt.Tooltip("orders:Q", title="Orders", format=","),
+            ],
+        )
+        .properties(height=320)
+    )
+    st.markdown("**Monthly revenue by region**, January 2017 to August 2018")
+    st.altair_chart(chart)
+
+
 def show_sales():
     st.subheader("Sales by customer region")
     st.caption("Revenue is delivered orders without freight, in Brazilian reais. You see only the regions you have access to.")
@@ -97,6 +139,7 @@ def show_sales():
     regions.metric("Regions", data["region"].nunique())
     orders.metric("Orders", f"{data['orders'].sum():,}")
     revenue.metric("Revenue (R$)", f"{data['revenue'].sum():,.2f}")
+    show_revenue_chart(data)
     by_region = data.groupby("region", as_index=False)[["orders", "revenue"]].sum().sort_values("revenue", ascending=False)
     st.dataframe(by_region, hide_index=True, column_config={"revenue": st.column_config.NumberColumn("revenue (R$)", format="%,.2f")})
 
