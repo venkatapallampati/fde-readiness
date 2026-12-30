@@ -142,6 +142,13 @@ def show_sales():
     show_revenue_chart(data)
     by_region = data.groupby("region", as_index=False)[["orders", "revenue"]].sum().sort_values("revenue", ascending=False)
     st.dataframe(by_region, hide_index=True, column_config={"revenue": st.column_config.NumberColumn("revenue (R$)", format="%,.2f")})
+    st.download_button(
+        "Export as CSV",
+        data.sort_values(["month", "region"]).to_csv(index=False).encode("utf-8"),
+        file_name="olist_sales.csv",
+        mime="text/csv",
+        help="Monthly rows for the filters above. It contains only regions that you have access to.",
+    )
 
 
 # ---- Genie ----
