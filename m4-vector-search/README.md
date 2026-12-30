@@ -278,4 +278,4 @@ Each run used `top_k=15`, then `top_k=8`. The 8 results were exactly the first 8
 
 ## Not yet done
 
-- `query_index.py` still uses the old `databricks-vectorsearch` import and needs the Databricks notebook header (`# Databricks notebook source`, `# MAGIC %pip`) before it can be imported as a notebook
+- `query_index.py` was changed on 2026-12-30 to the notebook format and the new package name (`databricks-ai-search`). It has not been run again since; the results in 4.1 come from the earlier version.

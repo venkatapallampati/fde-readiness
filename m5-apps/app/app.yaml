@@ -1,0 +1,13 @@
+command: ["streamlit", "run", "app.py"]
+env:
+  # The values come from the resources attached to the app, so no ID is stored in the code.
+  - name: WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: GENIE_SPACE_ID
+    valueFrom: genie-space
+  - name: AGENT_ENDPOINT
+    valueFrom: model
+  - name: STREAMLIT_GATHER_USAGE_STATS
+    value: "false"
+  - name: STREAMLIT_THEME_BASE  # the chart colours are chosen for a light background
+    value: light

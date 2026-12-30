@@ -4,7 +4,7 @@
 
 **Goal:** turn that vague ask into a working Genie Agent demo in under an hour, and record the scope decisions and why.
 
-**Result: pass** (2026-12-17). Time taken: _[fill in]_ minutes.
+**Result: the demo works, but it missed the one-hour target** (2026-12-17). It took about 3 to 4 hours (estimated afterwards).
 
 ## Scope decisions
 

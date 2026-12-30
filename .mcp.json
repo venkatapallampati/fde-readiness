@@ -2,7 +2,7 @@
   "mcpServers": {
     "databricks-sql": {
       "type": "http",
-      "url": "https://dbc-d52e1291-e646.cloud.databricks.com/api/2.0/mcp/sql",
+      "url": "${DATABRICKS_HOST}/api/2.0/mcp/sql",
       "headers": { "Authorization": "Bearer ${DATABRICKS_TOKEN}" }
     }
   }
