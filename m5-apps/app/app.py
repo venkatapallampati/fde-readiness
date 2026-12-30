@@ -27,12 +27,12 @@ GENIE_TIMEOUT = timedelta(minutes=3)
 
 SALES_QUERY = """
 SELECT c.customer_region AS region,
+       date_format(o.order_purchase_date, 'yyyy-MM') AS month,
        COUNT(*) AS orders,
        SUM(CASE WHEN o.is_delivered THEN o.items_price_total END) AS revenue
 FROM fde_lab.gold.fact_orders AS o
 JOIN fde_lab.gold.dim_customer AS c ON o.customer_unique_id = c.customer_unique_id
-GROUP BY c.customer_region
-ORDER BY revenue DESC
+GROUP BY c.customer_region, date_format(o.order_purchase_date, 'yyyy-MM')
 """
 
 
@@ -67,7 +67,7 @@ def read_sales() -> pd.DataFrame:
         log.exception("sales query failed")
         raise AppError("The sales data could not be read. Reload the page to sign in again, or check your access.") from error
     log.info("sales query returned %d rows", len(rows))
-    rows["revenue"] = rows["revenue"].astype(float)
+    rows["revenue"] = rows["revenue"].astype(float).fillna(0)  # a month can have orders but no delivered ones
     return rows
 
 
@@ -82,11 +82,23 @@ def show_sales():
         st.info("There is no data that you have access to.")
         return
 
+    year_filter, region_filter = st.columns(2)
+    year = year_filter.selectbox("Year", ["All years", *sorted(data["month"].str[:4].unique())])
+    chosen = region_filter.multiselect("Regions", sorted(data["region"].unique()), placeholder="All regions")
+    if year != "All years":
+        data = data[data["month"].str.startswith(year)]
+    if chosen:
+        data = data[data["region"].isin(chosen)]
+    if data.empty:
+        st.info("No sales match these filters.")
+        return
+
     regions, orders, revenue = st.columns(3)
     regions.metric("Regions", data["region"].nunique())
     orders.metric("Orders", f"{data['orders'].sum():,}")
     revenue.metric("Revenue (R$)", f"{data['revenue'].sum():,.2f}")
-    st.dataframe(data, hide_index=True, column_config={"revenue": st.column_config.NumberColumn("revenue (R$)", format="%,.2f")})
+    by_region = data.groupby("region", as_index=False)[["orders", "revenue"]].sum().sort_values("revenue", ascending=False)
+    st.dataframe(by_region, hide_index=True, column_config={"revenue": st.column_config.NumberColumn("revenue (R$)", format="%,.2f")})
 
 
 # ---- Genie ----
@@ -131,8 +143,11 @@ def show_genie():
         question = st.text_input("Question", placeholder="What is total revenue by region?")
         asked = st.form_submit_button("Ask Genie")
     if asked and question.strip():
-        with st.spinner("Genie is working on it"):
-            st.session_state.setdefault("genie_answers", []).insert(0, ask_genie(question.strip()))
+        try:
+            with st.spinner("Genie is working on it"):
+                st.session_state.setdefault("genie_answers", []).insert(0, ask_genie(question.strip()))
+        except AppError as problem:  # shown here, so the earlier answers stay on the page
+            st.error(str(problem))
     for answer in st.session_state.get("genie_answers", []):
         with st.container(border=True):
             st.markdown(f"**{answer['question']}**")
@@ -198,9 +213,12 @@ def show_agent():
         asked = st.form_submit_button("Ask the agent")
     if asked and question.strip():
         new = {"role": "user", "content": question.strip()}
-        with st.spinner("The agent is working on it"):
-            answer = ask_agent([*history, new], endpoint, timeout)
-        history += [new, {"role": "assistant", "content": answer}]  # a failed question is not kept
+        try:
+            with st.spinner("The agent is working on it"):
+                answer = ask_agent([*history, new], endpoint, timeout)
+            history += [new, {"role": "assistant", "content": answer}]  # a failed question is not kept
+        except AppError as problem:  # shown here, so the conversation stays on the page
+            st.error(str(problem))
     if history and st.button("New conversation"):
         history.clear()
     for message in history:
