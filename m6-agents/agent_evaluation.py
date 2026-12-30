@@ -331,3 +331,21 @@ for case in EVAL_SET:
         print(f"\n[{case['id']}] {case['question']}")
         for text, count in good.items():
             print(f"  {count}x {text[:600]}")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Section 4: check the fix for the made-up source
+# MAGIC
+# MAGIC In section 3 the answers to "revenue and freight" cited `[chunk_id]`, a placeholder, without having searched. The check in
+# MAGIC `agent_core` now sends such an answer back. This section repeats that question and three others that need the documents.
+# MAGIC It needs sections 1 to 3 in the same session. To save time in a new session, first reduce `RUNS` to 1.
+
+# COMMAND ----------
+
+fix_cases = [c for c in EVAL_SET if c["id"] in ("revenue and freight", "revenue and rule", "GMV definition", "market")]
+fix_rows = evaluate("6.3 source fix", fix_cases)
+report(fix_rows, fix_cases)
+print("\nAll answers:")
+for row in fix_rows:
+    print(f"  [{row['id']}] {' -> '.join(row['path']) or 'no tool'}: {row['answer'][:300]}")

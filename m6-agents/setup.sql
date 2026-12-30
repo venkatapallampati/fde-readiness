@@ -178,3 +178,5 @@ ORDER BY table_name;
 -- Expected: 3 rows (dim_customer, fact_order_items, fact_orders). The filters from 2.3 are still in place.
 
 -- Then run section 3b of deployment_test.py. Expected from the endpoint: function ok 987648.07.
+-- Run on 2026-12-29: the table has 23 months and 13220248.93 in total, the 3 row filters are in place, and the endpoint
+-- returned 987648.07.
